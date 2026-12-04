@@ -1,0 +1,20 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+# packages: push da imagem no GHCR; id-token: OIDC da AWS no job de deploy.
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+jobs:
+  ci:
+    uses: Software-Architecture-Group-7-FIAP/.github/.github/workflows/python-service-ci.yml@main
+    with:
+      image-name: billing-service
+    secrets: inherit

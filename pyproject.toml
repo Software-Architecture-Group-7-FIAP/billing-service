@@ -1,0 +1,74 @@
+[project]
+name = "billing-service"
+version = "0.1.0"
+description = "Microsservico de Orçamento e Pagamento (Tech Challenge Fase 4)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    # fastapi 0.165 passa `version` posicional para get_logger; 1.46 tornou keyword-only.
+    "opentelemetry-api<1.46",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=0.1",
+    "poethepoet>=0.31",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.poe.tasks]
+lint = "ruff check ."
+format-check = "ruff format --check ."
+format = "ruff format ."
+test = "pytest"
+check = ["lint", "format-check", "test", "manifests"]
+
+[tool.poe.tasks.manifests]
+help = "Valida a renderizacao de todos os overlays Kustomize"
+sequence = [
+    { cmd = "kubectl kustomize k8s/overlays/local -o .k8s-render.yaml" },
+    { cmd = "kubectl kustomize k8s/overlays/hml -o .k8s-render.yaml" },
+    { cmd = "kubectl kustomize k8s/overlays/prod -o .k8s-render.yaml" },
+]
+
+# Ambiente Kubernetes local (k3d). O contexto e fixado para nunca atingir outro cluster.
+[tool.poe.tasks.cluster-local]
+help = "Cria o cluster k3d compartilhado 'auto-shop' (uma vez por maquina)"
+cmd = "k3d cluster create auto-shop --servers 1 --agents 0 -p 8080:80@loadbalancer --kubeconfig-update-default --kubeconfig-switch-context=false --wait"
+
+[tool.poe.tasks.image-local]
+help = "Gera a imagem billing-service:local"
+cmd = "docker build -t billing-service:local ."
+
+[tool.poe.tasks.deploy-local]
+help = "Builda, importa a imagem no k3d e aplica k8s/overlays/local"
+sequence = [
+    "image-local",
+    { cmd = "k3d image import billing-service:local -c auto-shop" },
+    { cmd = "kubectl --context k3d-auto-shop apply -k k8s/overlays/local" },
+    { cmd = "kubectl --context k3d-auto-shop -n auto-shop-local rollout restart deployment/billing-service" },
+    { cmd = "kubectl --context k3d-auto-shop -n auto-shop-local rollout status deployment/billing-service --timeout=120s" },
+]
+
+[tool.poe.tasks.undeploy-local]
+help = "Remove os recursos do servico (mantem o namespace compartilhado)"
+cmd = "kubectl --context k3d-auto-shop -n auto-shop-local delete deployment,service,hpa,ingress,configmap,middlewares.traefik.io -l app.kubernetes.io/name=billing-service --ignore-not-found"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=billing_service --cov-branch --cov-report=term-missing --cov-report=xml --cov-fail-under=80"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
