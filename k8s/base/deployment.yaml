@@ -27,6 +27,10 @@ spec:
       containers:
         - name: billing-service
           image: billing-service
+          envFrom:
+            # Gerado por overlay (configMapGenerator): o hash no nome reinicia os pods quando muda.
+            - configMapRef:
+                name: billing-service-config
           ports:
             - name: http
               containerPort: 8000

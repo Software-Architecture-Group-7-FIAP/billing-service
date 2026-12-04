@@ -1,0 +1,36 @@
+# Traefik (ingress padrao do k3s). Rota /local/billing-service/* -> Service billing-service.
+# O prefixo e removido antes de chegar na app; o UVICORN_ROOT_PATH (ConfigMap)
+# faz o FastAPI gerar links corretos (/docs, /openapi.json) atras do prefixo.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: billing-service-strip-prefix
+  labels:
+    app.kubernetes.io/name: billing-service
+    app.kubernetes.io/part-of: auto-shop
+spec:
+  stripPrefix:
+    prefixes:
+      - /local/billing-service
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: billing-service
+  labels:
+    app.kubernetes.io/name: billing-service
+    app.kubernetes.io/part-of: auto-shop
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: auto-shop-local-billing-service-strip-prefix@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /local/billing-service
+            pathType: Prefix
+            backend:
+              service:
+                name: billing-service
+                port:
+                  name: http

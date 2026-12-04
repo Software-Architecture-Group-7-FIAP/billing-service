@@ -33,7 +33,11 @@ check = ["lint", "format-check", "test", "manifests"]
 
 [tool.poe.tasks.manifests]
 help = "Valida a renderizacao de todos os overlays Kustomize"
-cmd = "kubectl kustomize k8s/overlays/local -o .k8s-render.yaml"
+sequence = [
+    { cmd = "kubectl kustomize k8s/overlays/local -o .k8s-render.yaml" },
+    { cmd = "kubectl kustomize k8s/overlays/hml -o .k8s-render.yaml" },
+    { cmd = "kubectl kustomize k8s/overlays/prod -o .k8s-render.yaml" },
+]
 
 # Ambiente Kubernetes local (k3d). O contexto e fixado para nunca atingir outro cluster.
 [tool.poe.tasks.cluster-local]
@@ -56,7 +60,7 @@ sequence = [
 
 [tool.poe.tasks.undeploy-local]
 help = "Remove os recursos do servico (mantem o namespace compartilhado)"
-cmd = "kubectl --context k3d-auto-shop -n auto-shop-local delete -k k8s/base --ignore-not-found"
+cmd = "kubectl --context k3d-auto-shop -n auto-shop-local delete deployment,service,hpa,ingress,configmap,middlewares.traefik.io -l app.kubernetes.io/name=billing-service --ignore-not-found"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

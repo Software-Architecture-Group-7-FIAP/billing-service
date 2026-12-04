@@ -6,8 +6,11 @@ on:
   push:
     branches: [develop, main]
 
+# packages: push da imagem no GHCR; id-token: OIDC da AWS no job de deploy.
 permissions:
   contents: read
+  packages: write
+  id-token: write
 
 jobs:
   ci:
