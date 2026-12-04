@@ -1,0 +1,43 @@
+[project]
+name = "billing-service"
+version = "0.1.0"
+description = "Microsservico de Orçamento e Pagamento (Tech Challenge Fase 4)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    # fastapi 0.165 passa `version` posicional para get_logger; 1.46 tornou keyword-only.
+    "opentelemetry-api<1.46",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=0.1",
+    "poethepoet>=0.31",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.poe.tasks]
+lint = "ruff check ."
+format-check = "ruff format --check ."
+format = "ruff format ."
+test = "pytest"
+check = ["lint", "format-check", "test"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=billing_service --cov-branch --cov-report=term-missing --cov-report=xml --cov-fail-under=80"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
