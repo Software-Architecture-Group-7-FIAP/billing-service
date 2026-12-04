@@ -4,7 +4,7 @@ Microsserviço de **Orçamento e Pagamento** do sistema da oficina mecânica (Te
 
 Responsabilidades planejadas: geração e envio de orçamentos para aprovação, registro e verificação de pagamentos (integração com Mercado Pago) e atualização do status da OS após o pagamento.
 
-> Status: **esqueleto** (Etapa 1). Por enquanto só expõe os endpoints de health. O domínio entra na Etapa 5.
+> Status: **esqueleto** (Etapas 1 e 2). Por enquanto só expõe os endpoints de health e roda no Kubernetes local. O domínio entra na Etapa 5.
 
 ## Stack
 
@@ -35,7 +35,11 @@ uv run uvicorn billing_service.main:app --reload   # API em http://localhost:800
 | `uv run poe format-check` | Confere a formatação |
 | `uv run poe format` | Formata o código |
 | `uv run poe test` | pytest com cobertura (falha abaixo de 80%) |
-| `uv run poe check` | lint + formatação + testes |
+| `uv run poe manifests` | Valida a renderização dos overlays Kustomize |
+| `uv run poe check` | lint + formatação + testes + manifests |
+| `uv run poe cluster-local` | Cria o cluster k3d `auto-shop` (uma vez por máquina) |
+| `uv run poe deploy-local` | Builda a imagem, importa no k3d e aplica `k8s/overlays/local` |
+| `uv run poe undeploy-local` | Remove os recursos do serviço do cluster local |
 
 ## Imagem Docker
 
@@ -45,6 +49,29 @@ docker run --rm -p 8000:8000 billing-service:local
 ```
 
 Imagem multi-stage, roda com usuário não-root (UID 10001) e tem healthcheck em `/health/live`.
+
+## Kubernetes
+
+```
+k8s/
+  base/                 Deployment, Service, HPA (comuns a todos os ambientes)
+  overlays/local/       namespace auto-shop-local + imagem billing-service:local (k3d)
+```
+
+- **Deployment**: sem `replicas` (o HPA é a única fonte de escala), probes de liveness/readiness, `requests`/`limits`, usuário não-root, sistema de arquivos somente leitura (`/tmp` em `emptyDir`), sem token de ServiceAccount.
+- **Service**: ClusterIP, porta 80 -> 8000. Outros serviços chamam `http://billing-service`.
+- **HPA**: 1 a 3 pods, alvo de 70% de CPU (o k3s já inclui o metrics-server).
+- Os overlays `hml` e `prod` entram na Etapa 4, junto com o deploy na nuvem.
+
+Ambiente local com [k3d](https://k3d.io) (k3s dentro do Docker, a mesma distribuição usada na AWS):
+
+```bash
+uv run poe cluster-local    # uma vez por máquina
+uv run poe deploy-local
+kubectl --context k3d-auto-shop -n auto-shop-local get pods,svc,hpa
+```
+
+As tarefas fixam `--context k3d-auto-shop`, então nunca atingem outro cluster configurado no `kubectl`.
 
 ## Endpoints
 
