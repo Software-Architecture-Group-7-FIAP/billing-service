@@ -4,7 +4,7 @@ Microsserviço de **Orçamento e Pagamento** do sistema da oficina mecânica (Te
 
 Responsabilidades planejadas: geração e envio de orçamentos para aprovação, registro e verificação de pagamentos (integração com Mercado Pago) e atualização do status da OS após o pagamento.
 
-> Status: **esqueleto** (Etapas 1 e 2). Por enquanto só expõe os endpoints de health e roda no Kubernetes local. O domínio entra na Etapa 5.
+> Status: **esqueleto** (Etapas 1 a 4). Por enquanto só expõe os endpoints de health; já tem CI/CD com deploy automático em hml e prod. O domínio entra na Etapa 5.
 
 ## Stack
 
@@ -55,20 +55,24 @@ Imagem multi-stage, roda com usuário não-root (UID 10001) e tem healthcheck em
 ```
 k8s/
   base/                 Deployment, Service, HPA (comuns a todos os ambientes)
-  overlays/local/       namespace auto-shop-local + imagem billing-service:local (k3d)
+  overlays/local/       namespace auto-shop-local, imagem billing-service:local (k3d), ingress /local/billing-service
+  overlays/hml/         namespace auto-shop-hml, ingress /hml/billing-service (imagem injetada pelo CD)
+  overlays/prod/        namespace auto-shop-prod, ingress /prod/billing-service (imagem injetada pelo CD)
 ```
 
 - **Deployment**: sem `replicas` (o HPA é a única fonte de escala), probes de liveness/readiness, `requests`/`limits`, usuário não-root, sistema de arquivos somente leitura (`/tmp` em `emptyDir`), sem token de ServiceAccount.
 - **Service**: ClusterIP, porta 80 -> 8000. Outros serviços chamam `http://billing-service`.
 - **HPA**: 1 a 3 pods, alvo de 70% de CPU (o k3s já inclui o metrics-server).
-- Os overlays `hml` e `prod` entram na Etapa 4, junto com o deploy na nuvem.
+- **Ingress** (Traefik): `/<ambiente>/billing-service/*` vai para o Service. Um Middleware remove o prefixo, e o ConfigMap define `UVICORN_ROOT_PATH` para o Swagger funcionar atrás dele.
+- **ConfigMap**: gerado por overlay (`configMapGenerator`); o hash no nome reinicia os pods quando a configuração muda.
 
 Ambiente local com [k3d](https://k3d.io) (k3s dentro do Docker, a mesma distribuição usada na AWS):
 
 ```bash
 uv run poe cluster-local    # uma vez por máquina
 uv run poe deploy-local
-kubectl --context k3d-auto-shop -n auto-shop-local get pods,svc,hpa
+kubectl --context k3d-auto-shop -n auto-shop-local get pods,svc,hpa,ingress
+curl http://localhost:8080/local/billing-service/health/ready
 ```
 
 As tarefas fixam `--context k3d-auto-shop`, então nunca atingem outro cluster configurado no `kubectl`.
@@ -81,8 +85,20 @@ As tarefas fixam `--context k3d-auto-shop`, então nunca atingem outro cluster c
 | GET | `/health/ready` | Readiness |
 | GET | `/docs` | Swagger UI |
 
+## CI/CD
+
+Workflow reutilizável `python-service-ci.yml` (repo `.github`):
+
+| Evento | Jobs |
+|---|---|
+| Pull request | lint, testes (gate 80%), render dos manifests, `docker build`, Sonar |
+| Push em `develop` | os mesmos + push da imagem `ghcr.io/software-architecture-group-7-fiap/billing-service:sha-<commit>` + deploy no environment `hml` |
+| Push em `main` | os mesmos + Sonar da `main` + deploy no environment `prod` |
+
+O deploy assume a role AWS `auto-shop-github-deploy` via OIDC (sem secrets), lê o kubeconfig no SSM, aplica `k8s/overlays/<ambiente>` com a imagem do commit, espera o rollout e faz smoke test em `http://<ip-da-plataforma>/<ambiente>/billing-service/health/ready`. A plataforma precisa estar ligada (workflow `platform` no `k8s-infra`).
+
 ## Fluxo de branches
 
-- `develop`: homologação (deploy automático, a partir da Etapa 4)
-- `main`: produção (deploy automático, a partir da Etapa 4)
-- As duas são protegidas; toda mudança entra por Pull Request.
+- `develop`: homologação (deploy automático em `auto-shop-hml`)
+- `main`: produção (deploy automático em `auto-shop-prod`)
+- As duas são protegidas; toda mudança entra por Pull Request. Environment `hml` só aceita `develop`; `prod` só aceita `main`.

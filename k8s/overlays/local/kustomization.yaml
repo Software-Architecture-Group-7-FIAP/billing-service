@@ -4,6 +4,15 @@ namespace: auto-shop-local
 resources:
   - namespace.yaml
   - ../../base
+  - ingress.yaml
+configMapGenerator:
+  - name: billing-service-config
+    literals:
+      - UVICORN_ROOT_PATH=/local/billing-service
+    options:
+      labels:
+        app.kubernetes.io/name: billing-service
+        app.kubernetes.io/part-of: auto-shop
 images:
   - name: billing-service
     newName: billing-service

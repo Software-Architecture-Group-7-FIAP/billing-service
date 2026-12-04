@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: auto-shop-hml
+resources:
+  - namespace.yaml
+  - ../../base
+  - ingress.yaml
+configMapGenerator:
+  - name: billing-service-config
+    literals:
+      - UVICORN_ROOT_PATH=/hml/billing-service
+    options:
+      labels:
+        app.kubernetes.io/name: billing-service
+        app.kubernetes.io/part-of: auto-shop
+# Imagem: o CD injeta ghcr.io/software-architecture-group-7-fiap/billing-service:sha-<commit> no deploy.
