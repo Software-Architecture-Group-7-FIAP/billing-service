@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   ci:
-    uses: Software-Architecture-Group-7-FIAP/.github/.github/workflows/python-service-ci.yml@feat/manifests-step
+    uses: Software-Architecture-Group-7-FIAP/.github/.github/workflows/python-service-ci.yml@main
     with:
       image-name: billing-service
     secrets: inherit
