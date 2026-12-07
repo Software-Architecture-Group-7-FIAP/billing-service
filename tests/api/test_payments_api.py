@@ -95,6 +95,16 @@ def test_refund_is_idempotent(client: TestClient, gateway: FakeGateway) -> None:
     assert compensate(client, "cancel") == (200, "Reembolsado")
 
 
+def test_refund_already_made_at_the_provider(client: TestClient, gateway: FakeGateway) -> None:
+    budget = approved_budget(client)
+    gateway.settle("10", budget)
+    _webhook(client, "10")
+    gateway.settle("10", budget, PaymentStatus.REFUNDED)
+
+    assert compensate(client, "refund") == (200, "Reembolsado")
+    assert gateway.refunds == []
+
+
 def test_refund_failure_keeps_budget_paid(client: TestClient, gateway: FakeGateway) -> None:
     gateway.settle("10", approved_budget(client))
     _webhook(client, "10")

@@ -77,6 +77,9 @@ class PaymentService:
         refunded = budget.refund(self._clock())
         if budget.payment_id is None:
             raise ConflictError("Orçamento sem pagamento registrado")
-        self._gateway.refund(budget.payment_id)
+        # Ja devolvido no provedor (painel, ou queda antes de gravar): so atualiza o orcamento.
+        payment = self._gateway.get_payment(budget.payment_id)
+        if payment is None or payment.status != PaymentStatus.REFUNDED:
+            self._gateway.refund(budget.payment_id)
         self._budgets.save(refunded, expected=budget.status)
         return refunded

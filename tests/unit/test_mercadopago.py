@@ -108,6 +108,10 @@ def test_provider_errors_become_gateway_error(handler: Handler) -> None:
         gateway.get_payment("10")
 
 
-def test_refund_error() -> None:
+def test_refund_error_logs_the_provider_reason(caplog: pytest.LogCaptureFixture) -> None:
+    reason = {"message": "Unauthorized use of live credentials"}
+
     with pytest.raises(PaymentGatewayError):
-        _gateway(lambda _: httpx.Response(400)).refund("10")
+        _gateway(lambda _: httpx.Response(401, json=reason)).refund("10")
+
+    assert reason["message"] in caplog.text

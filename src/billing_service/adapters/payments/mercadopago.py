@@ -1,5 +1,6 @@
 """Mercado Pago Checkout Pro (preferences) via REST, sem SDK."""
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -8,6 +9,8 @@ import httpx
 from billing_service.application.ports import CheckoutUrls, Payment, PaymentStatus
 from billing_service.domain.budget import Budget
 from billing_service.domain.exceptions import PaymentGatewayError
+
+logger = logging.getLogger(__name__)
 
 API_URL = "https://api.mercadopago.com"
 TIMEOUT_SECONDS = 10
@@ -50,6 +53,7 @@ class MercadoPagoGateway:
     @staticmethod
     def _require_success(response: httpx.Response) -> None:
         if not response.is_success:
+            logger.warning("Mercado Pago %s: %r", response.status_code, response.text[:500])
             raise PaymentGatewayError(f"Mercado Pago respondeu {response.status_code}")
 
     def create_checkout(self, budget: Budget, urls: CheckoutUrls) -> str:

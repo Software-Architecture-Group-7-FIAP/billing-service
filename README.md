@@ -93,7 +93,7 @@ Cancelado (compensação): a partir de qualquer estado não pago e ainda aberto
 - **Link de aprovação:** token aleatório na URL, guardado só como sha256, com validade de 7 dias. Repetir a criação emite mais um link para o mesmo orçamento.
 - **Confirmação:** o retorno do checkout e o webhook chamam o mesmo caso de uso. Os dois só informam um id; o serviço consulta `GET /v1/payments/{id}` com a própria credencial e confere o orçamento e o valor. Por isso não há validação de `x-signature`. Pagamentos de teste do Mercado Pago não enviam webhook: em hml a confirmação vem do retorno.
 - **Pagamento fora de hora:** aprovado depois do cancelamento ou da recusa, ou em duplicidade, é reembolsado automaticamente.
-- **Reembolso:** total e idempotente por pagamento. Se o Mercado Pago falhar, a resposta é 502 e o orçamento continua `Pago`.
+- **Reembolso:** total e idempotente por pagamento. Se o Mercado Pago falhar, a resposta é 502 e o orçamento continua `Pago`. Se o pagamento já foi devolvido pelo painel, só atualiza o orçamento. Em hml, a API de reembolso devolve 401 para o vendedor de teste ([limitação relatada](https://github.com/mercadopago/sdk-nodejs/issues/419)): devolva pelo painel da conta de teste e chame o endpoint de novo.
 - **Simulador:** `BILL_PAYMENT_PROVIDER=simulator` troca o checkout por uma página com Aprovar/Recusar. A aplicação não sobe com ele fora do ambiente `local`.
 
 ## Modelo de dados (DynamoDB)
