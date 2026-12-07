@@ -1,5 +1,6 @@
 """Comandos da saga, eventos das decisoes do cliente e transporte (moto)."""
 
+import time
 from datetime import UTC, datetime
 from threading import Event
 from uuid import uuid4
@@ -239,9 +240,33 @@ def test_loop_survives_errors() -> None:
     assert len(calls) == 2
 
 
-def test_app_consumes_in_background(
-    broker: Broker, table: object, settings: Settings, gateway: FakeGateway
+def test_shutdown_waits_for_the_consumer(
+    table: object, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    finished = []
+
+    def slow(name: str, step: object, stop: Event) -> None:
+        stop.wait()
+        time.sleep(0.2)
+        finished.append(name)
+
+    monkeypatch.setattr("billing_service.runtime.run_forever", slow)
+    with TestClient(
+        create_app(settings.model_copy(update={"queue_name": "commands.fifo"}), table=table)
+    ):
+        assert finished == []
+
+    assert "consumidor" in finished
+
+
+def test_app_consumes_in_background(
+    broker: Broker,
+    table: object,
+    settings: Settings,
+    gateway: FakeGateway,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("billing_service.main.SHUTDOWN_SECONDS", 0)  # o long poll do moto dura 20 s
     update = {"queue_name": "commands.fifo", "events_topic_arn": broker.topic}
     broker.send(_create().model_dump_json())
 

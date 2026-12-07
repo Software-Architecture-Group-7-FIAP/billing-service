@@ -120,7 +120,7 @@ class Runtime:
     def relay(self) -> OutboxRelay:
         return OutboxRelay(self.outbox, self.publisher, self.outbox_signal)
 
-    def start_messaging(self, stop: Event) -> None:
+    def start_messaging(self, stop: Event) -> Thread:
         """Os recursos sao criados dentro do laco: fila ainda inexistente vira nova tentativa.
         Os clients AWS, antes das threads: cria-los em paralelo nao e seguro no boto3."""
         _ = (self.table, self._sqs, self._sns)
@@ -128,5 +128,10 @@ class Runtime:
             "consumidor": lambda: self.worker.poll(),
             "outbox": lambda: self.relay.wait_and_flush(),
         }
-        for name, step in steps.items():
-            Thread(target=run_forever, args=(name, step, stop), name=name, daemon=True).start()
+        consumer, relay = (
+            Thread(target=run_forever, args=(name, step, stop), name=name, daemon=True)
+            for name, step in steps.items()
+        )
+        consumer.start()
+        relay.start()
+        return consumer
