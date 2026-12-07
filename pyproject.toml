@@ -9,11 +9,16 @@ dependencies = [
     "uvicorn[standard]>=0.32",
     # fastapi 0.165 passa `version` posicional para get_logger; 1.46 tornou keyword-only.
     "opentelemetry-api<1.46",
+    "boto3>=1.44.19",
+    "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "httpx>=0.29.0",
 ]
 
 [dependency-groups]
 dev = [
     "httpx2>=0.1",
+    "moto[dynamodb]>=5.2.7",
     "poethepoet>=0.31",
     "pytest>=8.3",
     "pytest-cov>=6.0",
@@ -64,6 +69,7 @@ cmd = "kubectl --context k3d-auto-shop -n auto-shop-local delete deployment,serv
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "--cov=billing_service --cov-branch --cov-report=term-missing --cov-report=xml --cov-fail-under=80"
 
 [tool.ruff]
