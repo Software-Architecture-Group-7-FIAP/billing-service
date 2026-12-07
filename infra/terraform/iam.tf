@@ -1,0 +1,47 @@
+# Os pods do k3s usam a role da EC2. O servico anexa so o que precisa.
+# (Isolamento de IAM por servico no k3s esta no backlog.)
+locals {
+  ssm_arn = "arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter"
+}
+
+data "aws_iam_policy_document" "billing_service" {
+  statement {
+    sid = "OwnTables"
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:Query",
+    ]
+    resources = flatten([
+      for table in aws_dynamodb_table.this : [table.arn, "${table.arn}/index/*"]
+    ])
+  }
+
+  statement {
+    sid       = "OwnParameters"
+    actions   = ["ssm:GetParameter", "ssm:GetParameters"]
+    resources = ["${local.ssm_arn}${local.prefix}/*"]
+  }
+
+  # Valida o JWT do admin emitido pelo os-service (o API Gateway tambem valida na 5.6).
+  statement {
+    sid     = "OsServiceJwtSecret"
+    actions = ["ssm:GetParameter"]
+    resources = [
+      for env in var.environments : "${local.ssm_arn}/auto-shop/os-service/${env}/jwt-secret"
+    ]
+  }
+
+  # Base dos links publicos (aprovacao do orcamento, retorno e webhook do Mercado Pago).
+  statement {
+    sid       = "GatewayUrl"
+    actions   = ["ssm:GetParameter"]
+    resources = ["${local.ssm_arn}/auto-shop/platform/gateway-url"]
+  }
+}
+
+resource "aws_iam_role_policy" "billing_service" {
+  name   = "billing-service"
+  role   = data.aws_ssm_parameter.node_role_name.value
+  policy = data.aws_iam_policy_document.billing_service.json
+}
