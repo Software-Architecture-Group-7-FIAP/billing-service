@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from functools import cached_property
 from threading import Event, Thread
+from typing import Any
 
 import boto3
 
@@ -95,25 +96,34 @@ class Runtime:
         return DynamoOutbox(self.table)
 
     @cached_property
+    def _sqs(self) -> Any:
+        return boto3.client("sqs", region_name=self.settings.aws_region)
+
+    @cached_property
+    def _sns(self) -> Any:
+        return boto3.client("sns", region_name=self.settings.aws_region)
+
+    @cached_property
     def publisher(self) -> SnsPublisher:
         settings = self.settings
         topic_arn = settings.events_topic_arn or resolve(
             settings, None, settings.events_topic_arn_parameter
         )
-        return SnsPublisher(boto3.client("sns", region_name=settings.aws_region), topic_arn)
+        return SnsPublisher(self._sns, topic_arn)
 
     @cached_property
     def worker(self) -> SqsWorker:
-        sqs = boto3.client("sqs", region_name=self.settings.aws_region)
-        queue_url = sqs.get_queue_url(QueueName=self.settings.queue_name)["QueueUrl"]
-        return SqsWorker(sqs, queue_url, self.commands.handle, self.publisher)
+        queue_url = self._sqs.get_queue_url(QueueName=self.settings.queue_name)["QueueUrl"]
+        return SqsWorker(self._sqs, queue_url, self.commands.handle, self.publisher)
 
     @cached_property
     def relay(self) -> OutboxRelay:
         return OutboxRelay(self.outbox, self.publisher, self.outbox_signal)
 
     def start_messaging(self, stop: Event) -> None:
-        """Os recursos sao criados dentro do laco: fila ainda inexistente vira nova tentativa."""
+        """Os recursos sao criados dentro do laco: fila ainda inexistente vira nova tentativa.
+        Os clients AWS, antes das threads: cria-los em paralelo nao e seguro no boto3."""
+        _ = (self.table, self._sqs, self._sns)
         steps = {
             "consumidor": lambda: self.worker.poll(),
             "outbox": lambda: self.relay.wait_and_flush(),
