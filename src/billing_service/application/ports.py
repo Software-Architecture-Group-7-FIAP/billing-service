@@ -11,6 +11,8 @@ from billing_service.domain.budget import Budget, BudgetStatus
 
 Clock = Callable[[], datetime]
 PublicUrl = Callable[[str], str]
+# Avisa o relay de que ha evento novo no outbox.
+Notify = Callable[[], None]
 
 
 class PaymentStatus(StrEnum):
@@ -54,7 +56,7 @@ class BudgetRepository(Protocol):
     def list(self) -> list[Budget]: ...
 
     def save(self, budget: Budget, expected: BudgetStatus) -> None:
-        """ConflictError se o status gravado nao for o esperado."""
+        """Grava o evento da saga junto. ConflictError se o status gravado nao for o esperado."""
         ...
 
 

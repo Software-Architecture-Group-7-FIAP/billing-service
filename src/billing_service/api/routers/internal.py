@@ -1,6 +1,6 @@
-"""API interna (os-service e saga). Protegida por token compartilhado em header.
+"""API interna para operacao e testes. Protegida por token compartilhado em header.
 
-Os mesmos casos de uso serao chamados pelos consumidores SQS na 5.5; por isso sao idempotentes.
+A saga chama os mesmos casos de uso pela fila (application/commands.py).
 """
 
 from fastapi import APIRouter, Depends

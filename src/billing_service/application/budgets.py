@@ -42,22 +42,38 @@ class BudgetService:
         self._clock = clock
 
     def create(
-        self, service_order_id: int, customer_name: str, lines: Sequence[BudgetLine]
+        self,
+        service_order_id: int,
+        customer_name: str,
+        lines: Sequence[BudgetLine],
+        saga_id: str | None = None,
     ) -> IssuedBudget:
-        """Idempotente por OS enquanto o corrente estiver aberto. Como o token so existe como hash,
-        a repeticao emite mais um link para o mesmo orcamento."""
-        budget = Budget.create(service_order_id, customer_name, lines, self._clock())
+        """Idempotente por saga (fora dela, por OS enquanto o corrente estiver aberto). Como o token
+        so existe como hash, a repeticao emite mais um link para o mesmo orcamento."""
+        budget = Budget.create(service_order_id, customer_name, lines, self._clock(), saga_id)
         token = secrets.token_urlsafe(32)
         url = self._public_url(f"/public/budgets/{token}")
         approval = ApprovalToken(_hash(token), budget.created_at + APPROVAL_TTL)
 
         previous = self._budgets.current(service_order_id)
-        if previous is None or not previous.is_open:
+        if previous is None or not self._is_same(previous, saga_id):
             if self._budgets.add(budget, approval, replaces=previous.id if previous else None):
                 return IssuedBudget(budget, url)
             previous = self.current(service_order_id)
+            if not self._is_same(previous, saga_id):
+                raise ConflictError("Orçamento alterado por outra operação")
         self._budgets.add_approval(previous.id, approval)
         return IssuedBudget(previous, url)
+
+    @staticmethod
+    def _is_same(previous: Budget, saga_id: str | None) -> bool:
+        """Uma saga tem um unico orcamento, mesmo depois de encerrado: comando repetido nao abre
+        outro."""
+        if previous.saga_id == saga_id:
+            return previous.is_open or saga_id is not None
+        if previous.is_open:
+            raise ConflictError("OS já tem orçamento aberto de outra saga")
+        return False
 
     def get(self, budget_id: str) -> Budget:
         return self._found(self._budgets.get(budget_id))

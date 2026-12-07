@@ -18,7 +18,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx2>=0.1",
-    "moto[dynamodb]>=5.2.7",
+    "moto[dynamodb,sns,sqs]>=5.2.7",
     "poethepoet>=0.31",
     "pytest>=8.3",
     "pytest-cov>=6.0",

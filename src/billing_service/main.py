@@ -1,4 +1,7 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from importlib.metadata import version
+from threading import Event
 
 from fastapi import FastAPI
 
@@ -10,6 +13,16 @@ from billing_service.config import Settings, get_settings
 from billing_service.runtime import Runtime, utc_now
 
 
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    runtime: Runtime = app.state.runtime
+    stop = Event()
+    if runtime.settings.queue_name:
+        runtime.start_messaging(stop)
+    yield
+    stop.set()
+
+
 def create_app(
     settings: Settings | None = None,
     table: DynamoTable | None = None,
@@ -17,7 +30,7 @@ def create_app(
     clock: Clock = utc_now,
 ) -> FastAPI:
     current = settings or get_settings()
-    app = FastAPI(title="billing-service", version=version("billing-service"))
+    app = FastAPI(title="billing-service", version=version("billing-service"), lifespan=_lifespan)
     app.state.runtime = Runtime(current, table, gateway, clock)
     register_error_handlers(app)
     for router in (health, budgets, internal, public):

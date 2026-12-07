@@ -2,9 +2,7 @@
 
 Microsserviço de **Orçamento e Pagamento** do sistema da oficina mecânica (Tech Challenge SOAT, Fase 4).
 
-Responsabilidades: orçamento da OS com aprovação pelo cliente em página pública, pagamento pelo Mercado Pago (Checkout Pro) e compensações (cancelamento e reembolso). O aviso ao os-service entra com a saga (5.5).
-
-> Status: domínio e API prontos (5.4). A integração por mensageria (SQS/SNS) vem na 5.5 e reaproveita os mesmos casos de uso dos endpoints internos.
+Responsabilidades: orçamento da OS com aprovação pelo cliente em página pública, pagamento pelo Mercado Pago (Checkout Pro) e compensações (cancelamento e reembolso). Participa da saga orquestrada pelo os-service e avisa cada decisão do cliente.
 
 ## Stack
 
@@ -105,8 +103,25 @@ Uma tabela por ambiente (`auto-shop-billing-<ambiente>`), chaves `PK`/`SK` e um 
 | Orçamento (linhas, status e pagamento embutidos) | `BUDGET#<id>` | `META` | `BUDGETS` / criação |
 | Orçamento corrente da OS | `ORDER#<os>` | `CURRENT` | - |
 | Link de aprovação | `APPROVAL#<sha256>` | `META` | - |
+| Outbox de eventos | `OUTBOX` | `<ocorrido em>#<id>` | - |
 
 Por que DynamoDB: o orçamento é um documento lido e gravado inteiro, sempre por chave; a escrita condicional pelo status resolve a concorrência entre retorno, webhook e cancelamento; custo zero parado.
+
+## Mensageria (saga)
+
+O os-service é o orquestrador (ADR no README dele). Este serviço consome comandos da fila `auto-shop-billing-<ambiente>.fifo` e publica eventos no tópico `auto-shop-events-<ambiente>.fifo`.
+
+| Comando recebido | Efeito | Resposta |
+|---|---|---|
+| `CreateBudget` | Cria o orçamento da saga (um só, mesmo se o comando repetir) | `BudgetCreated`, com o link de aprovação |
+| `CloseBudget` (compensação) | Cancela se não foi pago, reembolsa se foi | `BudgetClosed` |
+
+Eventos por decisão do cliente: `BudgetApproved`, `BudgetRejected`, `BudgetPaid`, `PaymentRefused`.
+
+- Ordem por OS (FIFO, grupo = id da OS). Comandos são idempotentes; falha repete 5 vezes e vai para a DLQ.
+- Reembolso recusado pelo provedor deixa o orçamento `Pago` e o comando na DLQ. Depois de devolver o valor pelo painel do Mercado Pago, o redrive da DLQ conclui a saga.
+- A resposta é publicada antes de apagar o comando. Os eventos são gravados no outbox na mesma transação do orçamento e publicados em seguida; uma varredura a cada 30 s cobre a queda do pod.
+- O consumidor roda numa thread do processo da API, para economizar pods no nó único.
 
 ## Endpoints
 
@@ -132,7 +147,8 @@ Admin: `Authorization: Bearer <JWT>` emitido pelo `POST /auth/login` do os-servi
 
 - Tabelas `auto-shop-billing-hml` e `auto-shop-billing-prod` (on-demand, sem PITR).
 - SSM por ambiente em `/auto-shop/billing-service/<ambiente>/`: `internal-token` e `mp-access-token` (SecureString).
-- Policy na role do nó: DynamoDB só nas duas tabelas, parâmetros próprios, `jwt-secret` do os-service e `/auto-shop/platform/gateway-url`.
+- Fila de comandos e DLQ por ambiente (FIFO, retenção de 14 dias, criptografia SSE-SQS).
+- Policy na role do nó: DynamoDB só nas duas tabelas, consumo da própria fila, publicação no tópico, parâmetros próprios, `jwt-secret` e `events-topic-arn` do os-service e `/auto-shop/platform/gateway-url`.
 
 Aplicação manual (CloudShell): `terraform -chdir=infra/terraform init && terraform -chdir=infra/terraform apply`.
 

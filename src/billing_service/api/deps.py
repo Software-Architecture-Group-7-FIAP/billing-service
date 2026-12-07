@@ -6,7 +6,6 @@ from typing import Annotated
 from fastapi import Depends, Header, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from billing_service.adapters.dynamo.budgets_repo import DynamoBudgetRepository
 from billing_service.adapters.security import verify_admin_token
 from billing_service.application.budgets import BudgetService
 from billing_service.application.payments import PaymentService
@@ -42,13 +41,11 @@ def require_internal_token(
 
 
 def get_budgets(runtime: CurrentRuntime) -> BudgetService:
-    return BudgetService(
-        DynamoBudgetRepository(runtime.table), runtime.gateway, runtime.public_url, runtime.clock
-    )
+    return runtime.budgets
 
 
 def get_payments(runtime: CurrentRuntime) -> PaymentService:
-    return PaymentService(DynamoBudgetRepository(runtime.table), runtime.gateway, runtime.clock)
+    return runtime.payments
 
 
 Budgets = Annotated[BudgetService, Depends(get_budgets)]

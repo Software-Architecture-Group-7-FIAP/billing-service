@@ -13,6 +13,11 @@ configMapGenerator:
       - BILL_ENVIRONMENT=local
       - BILL_TABLE_NAME=auto-shop-billing-local
       - BILL_DYNAMODB_ENDPOINT_URL=http://billing-dynamodb:8000
+      # SQS/SNS emulados (moto) pelo overlay local do os-service.
+      - AWS_ENDPOINT_URL_SQS=http://aws-local:5000
+      - AWS_ENDPOINT_URL_SNS=http://aws-local:5000
+      - BILL_QUEUE_NAME=auto-shop-billing-local.fifo
+      - BILL_EVENTS_TOPIC_ARN=arn:aws:sns:us-east-1:123456789012:auto-shop-events-local.fifo
       - BILL_PUBLIC_BASE_URL=http://localhost:8080/local/billing-service
       - BILL_PAYMENT_PROVIDER=simulator
     options:
