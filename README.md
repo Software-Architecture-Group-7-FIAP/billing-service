@@ -36,7 +36,8 @@ uv run uvicorn billing_service.main:app --reload   # API em http://localhost:800
 | `uv run poe format` | Formata o código |
 | `uv run poe test` | pytest com cobertura (falha abaixo de 80%) |
 | `uv run poe manifests` | Valida a renderização dos overlays Kustomize |
-| `uv run poe check` | lint + formatação + testes + manifests |
+| `uv run poe security` | Bandit e pip-audit |
+| `uv run poe check` | lint + formatação + segurança + testes + manifests |
 | `uv run poe cluster-local` | Cria o cluster k3d `auto-shop` (uma vez por máquina) |
 | `uv run poe deploy-local` | Builda a imagem, importa no k3d e aplica `k8s/overlays/local` |
 | `uv run poe undeploy-local` | Remove os recursos do serviço do cluster local |

@@ -23,7 +23,7 @@ from billing_service.config import Settings, resolve, ssm_value
 from billing_service.domain.exceptions import PaymentGatewayError
 
 # Valor inicial gravado pelo Terraform (infra/terraform/secrets.tf).
-MP_TOKEN_PLACEHOLDER = "PLACEHOLDER"
+MP_TOKEN_PLACEHOLDER = "PLACEHOLDER"  # nosec B105 - marcador de "sem credencial", nao segredo
 
 
 def utc_now() -> datetime:
