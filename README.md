@@ -2,9 +2,9 @@
 
 Microsserviço de **Orçamento e Pagamento** do sistema da oficina mecânica (Tech Challenge SOAT, Fase 4).
 
-Responsabilidades planejadas: geração e envio de orçamentos para aprovação, registro e verificação de pagamentos (integração com Mercado Pago) e atualização do status da OS após o pagamento.
+Responsabilidades: orçamento da OS com aprovação pelo cliente em página pública, pagamento pelo Mercado Pago (Checkout Pro) e compensações (cancelamento e reembolso). O aviso ao os-service entra com a saga (5.5).
 
-> Status: **esqueleto** (Etapas 1 a 4). Por enquanto só expõe os endpoints de health; já tem CI/CD com deploy automático em hml e prod. O domínio entra na Etapa 5.
+> Status: domínio e API prontos (5.4). A integração por mensageria (SQS/SNS) vem na 5.5 e reaproveita os mesmos casos de uso dos endpoints internos.
 
 ## Stack
 
@@ -15,7 +15,9 @@ Responsabilidades planejadas: geração e envio de orçamentos para aprovação,
 | Ambiente e dependências | [uv](https://docs.astral.sh/uv/) (`uv.lock`) |
 | Tarefas | [poethepoet](https://poethepoet.natn.io/): os mesmos comandos rodam local e na CI |
 | Qualidade | ruff, pytest + pytest-cov (gate de 80%) |
-| Banco (planejado) | Amazon DynamoDB |
+| Banco | Amazon DynamoDB (single-table, on-demand) |
+| Pagamento | Mercado Pago Checkout Pro via REST (`httpx`); simulador no ambiente local |
+| Testes do adapter | [moto](https://docs.getmoto.org/) (DynamoDB em memória) |
 
 ## Executar localmente
 
@@ -55,7 +57,8 @@ Imagem multi-stage, roda com usuário não-root (UID 10001) e tem healthcheck em
 ```
 k8s/
   base/                 Deployment, Service, HPA (comuns a todos os ambientes)
-  overlays/local/       namespace auto-shop-local, imagem billing-service:local (k3d), ingress /local/billing-service
+  overlays/local/       namespace auto-shop-local, imagem billing-service:local (k3d), ingress /local/billing-service,
+                        DynamoDB Local em memória + initContainer que cria a tabela, simulador de pagamento
   overlays/hml/         namespace auto-shop-hml, ingress /hml/billing-service (imagem injetada pelo CD)
   overlays/prod/        namespace auto-shop-prod, ingress /prod/billing-service (imagem injetada pelo CD)
 ```
@@ -77,13 +80,63 @@ curl http://localhost:8080/local/billing-service/health/ready
 
 As tarefas fixam `--context k3d-auto-shop`, então nunca atingem outro cluster configurado no `kubectl`.
 
+## Orçamento e pagamento
+
+```
+Aguardando aprovação -> Recusado
+                     -> Aguardando pagamento -> Pago -> Reembolsado
+                                             -> Pagamento recusado
+Cancelado (compensação): a partir de qualquer estado não pago e ainda aberto
+```
+
+- **Um orçamento corrente por OS.** Criar de novo devolve o que está aberto (aguardando aprovação, aguardando pagamento ou pago). Se o corrente já terminou, cria outro. O total é recalculado das linhas; o total recebido é ignorado.
+- **Link de aprovação:** token aleatório na URL, guardado só como sha256, com validade de 7 dias. Repetir a criação emite mais um link para o mesmo orçamento.
+- **Confirmação:** o retorno do checkout e o webhook chamam o mesmo caso de uso. Os dois só informam um id; o serviço consulta `GET /v1/payments/{id}` com a própria credencial e confere o orçamento e o valor. Por isso não há validação de `x-signature`. Pagamentos de teste do Mercado Pago não enviam webhook: em hml a confirmação vem do retorno.
+- **Pagamento fora de hora:** aprovado depois do cancelamento ou da recusa, ou em duplicidade, é reembolsado automaticamente.
+- **Reembolso:** total e idempotente por pagamento. Se o Mercado Pago falhar, a resposta é 502 e o orçamento continua `Pago`.
+- **Simulador:** `BILL_PAYMENT_PROVIDER=simulator` troca o checkout por uma página com Aprovar/Recusar. A aplicação não sobe com ele fora do ambiente `local`.
+
+## Modelo de dados (DynamoDB)
+
+Uma tabela por ambiente (`auto-shop-billing-<ambiente>`), chaves `PK`/`SK` e um índice `GSI1` para a listagem.
+
+| Entidade | PK | SK | GSI1PK / GSI1SK |
+|---|---|---|---|
+| Orçamento (linhas, status e pagamento embutidos) | `BUDGET#<id>` | `META` | `BUDGETS` / criação |
+| Orçamento corrente da OS | `ORDER#<os>` | `CURRENT` | - |
+| Link de aprovação | `APPROVAL#<sha256>` | `META` | - |
+
+Por que DynamoDB: o orçamento é um documento lido e gravado inteiro, sempre por chave; a escrita condicional pelo status resolve a concorrência entre retorno, webhook e cancelamento; custo zero parado.
+
 ## Endpoints
 
-| Método | Caminho | Descrição |
-|---|---|---|
-| GET | `/health/live` | Liveness |
-| GET | `/health/ready` | Readiness |
-| GET | `/docs` | Swagger UI |
+Admin: `Authorization: Bearer <JWT>` emitido pelo `POST /auth/login` do os-service. Interno: header `X-Internal-Token`. As rotas `/public/*` também são expostas em HTTPS pelo API Gateway do `k8s-infra`.
+
+| Método | Caminho | Auth | Descrição |
+|---|---|---|---|
+| GET | `/health/live`, `/health/ready` | - | Health (não acessa DynamoDB nem Mercado Pago) |
+| GET | `/docs` | - | Swagger UI |
+| GET | `/budgets`, `/budgets/{id}` | admin | Listar e detalhar orçamentos |
+| POST | `/internal/budgets` | interno | Cria o orçamento da OS e devolve o link de aprovação |
+| GET | `/internal/budgets/{os}` | interno | Orçamento corrente da OS |
+| POST | `/internal/budgets/{os}/cancel` | interno | Compensação: cancela (409 se pago) |
+| POST | `/internal/budgets/{os}/refund` | interno | Compensação: reembolso total |
+| GET | `/public/budgets/{token}` | link | Página do orçamento |
+| POST | `/public/budgets/{token}/approve`, `/reject` | link | Aprova (redireciona ao checkout) ou recusa |
+| GET | `/public/payments/return` | - | Retorno do checkout |
+| POST | `/public/webhooks/mercadopago` | - | Notificação do Mercado Pago |
+
+## Infra (Terraform)
+
+`infra/terraform` (state `billing-service/fase4/infra.tfstate`), lendo `/auto-shop/platform/node-role-name` do `k8s-infra`:
+
+- Tabelas `auto-shop-billing-hml` e `auto-shop-billing-prod` (on-demand, sem PITR).
+- SSM por ambiente em `/auto-shop/billing-service/<ambiente>/`: `internal-token` e `mp-access-token` (SecureString).
+- Policy na role do nó: DynamoDB só nas duas tabelas, parâmetros próprios, `jwt-secret` do os-service e `/auto-shop/platform/gateway-url`.
+
+Aplicação manual (CloudShell): `terraform -chdir=infra/terraform init && terraform -chdir=infra/terraform apply`.
+
+**Credencial do Mercado Pago:** o Terraform cria `mp-access-token` com um placeholder. Grave o Access Token de teste pelo console (Parameter Store > Edit). Trocar o placeholder vale na hora; trocar uma credencial já em uso exige reiniciar os pods.
 
 ## CI/CD
 

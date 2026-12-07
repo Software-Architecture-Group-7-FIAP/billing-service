@@ -5,10 +5,20 @@ resources:
   - namespace.yaml
   - ../../base
   - ingress.yaml
+# Segredos: so nomes de parametros SSM; a app le com a role da EC2 (IMDS).
+# Tabela criada pelo Terraform (infra/terraform); sem bootstrap na nuvem.
 configMapGenerator:
   - name: billing-service-config
     literals:
       - UVICORN_ROOT_PATH=/prod/billing-service
+      - BILL_ENVIRONMENT=prod
+      - BILL_TABLE_NAME=auto-shop-billing-prod
+      - BILL_JWT_SECRET_PARAMETER=/auto-shop/os-service/prod/jwt-secret
+      - BILL_INTERNAL_TOKEN_PARAMETER=/auto-shop/billing-service/prod/internal-token
+      - BILL_GATEWAY_URL_PARAMETER=/auto-shop/platform/gateway-url
+      - BILL_PUBLIC_BASE_PATH=/prod/billing-service
+      - BILL_PAYMENT_PROVIDER=mercadopago
+      - BILL_MP_ACCESS_TOKEN_PARAMETER=/auto-shop/billing-service/prod/mp-access-token
     options:
       labels:
         app.kubernetes.io/name: billing-service
