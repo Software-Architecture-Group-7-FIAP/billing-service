@@ -106,9 +106,9 @@ class _Ssm:
 @pytest.mark.parametrize(
     ("parameter", "value", "expected"),
     [
-        ("/key", "secret", ["newrelic-admin", "run-program", "uvicorn", "x"]),
-        ("/key", None, ["uvicorn", "x"]),
-        (None, "secret", ["uvicorn", "x"]),
+        ("/key", "secret", ["newrelic-admin", "run-program", *server.UVICORN]),
+        ("/key", None, [*server.UVICORN]),
+        (None, "secret", [*server.UVICORN]),
     ],
 )
 def test_container_starts_with_or_without_the_key(
@@ -120,7 +120,7 @@ def test_container_starts_with_or_without_the_key(
     monkeypatch.setattr(server.os, "execvp", lambda _, command: started.append(list(command)))
     monkeypatch.setattr(server.boto3, "client", lambda *_, **__: _Ssm(value))
 
-    server.main(["uvicorn", "x"])
+    server.main()
 
     assert started == [expected]
     assert ("NEW_RELIC_LICENSE_KEY" in environ) == (expected[0] == "newrelic-admin")
