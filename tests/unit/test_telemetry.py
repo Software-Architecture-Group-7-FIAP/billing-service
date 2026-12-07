@@ -78,14 +78,18 @@ def test_json_logs_carry_the_saga(
 ) -> None:
     assert server.app().title == "billing-service"
     with telemetry.consuming(_message()):
-        logging.getLogger("x").info("dentro de %s", "uma mensagem")
+        pass
+    with pytest.raises(ValueError), telemetry.consuming(_message()):
+        raise ValueError
     try:
         raise RuntimeError("boom")
     except RuntimeError:
         logging.getLogger("uvicorn.error").exception("fora")
 
-    inside, outside = (json.loads(line) for line in capsys.readouterr().err.splitlines())
-    assert (inside["message"], inside["level"]) == ("dentro de uma mensagem", "INFO")
+    inside, failed, outside = (json.loads(line) for line in capsys.readouterr().err.splitlines())
+    assert (inside["message"], inside["level"]) == ("Mensagem BudgetPaid processada", "INFO")
+    assert (failed["message"], failed["level"]) == ("Mensagem BudgetPaid falhou", "ERROR")
+    assert failed["saga_id"] == "s1"
     assert (inside["saga_id"], inside["service_order_id"]) == ("s1", 7)
     assert (inside["service"], inside["environment"]) == ("billing-service", "local")
     assert datetime.fromisoformat(inside["timestamp"]).tzinfo == UTC
