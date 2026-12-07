@@ -17,8 +17,10 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "bandit>=1.9.4",
     "httpx2>=0.1",
     "moto[dynamodb,sns,sqs]>=5.2.7",
+    "pip-audit>=2.10.1",
     "poethepoet>=0.31",
     "pytest>=8.3",
     "pytest-cov>=6.0",
@@ -34,7 +36,11 @@ lint = "ruff check ."
 format-check = "ruff format --check ."
 format = "ruff format ."
 test = "pytest"
-check = ["lint", "format-check", "test", "manifests"]
+check = ["lint", "format-check", "security", "test", "manifests"]
+
+[tool.poe.tasks.security]
+help = "Analise estatica (Bandit) e vulnerabilidades nas dependencias (pip-audit)"
+sequence = [{ cmd = "bandit -q -r src" }, { cmd = "pip-audit --skip-editable" }]
 
 [tool.poe.tasks.manifests]
 help = "Valida a renderizacao de todos os overlays Kustomize"
