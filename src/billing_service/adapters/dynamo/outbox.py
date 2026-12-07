@@ -5,6 +5,7 @@ from typing import Any
 
 from boto3.dynamodb.conditions import Key
 
+from billing_service import telemetry
 from billing_service.adapters.dynamo.table import DynamoTable, key, query_all
 from billing_service.application.messages import Message
 
@@ -16,7 +17,7 @@ def _key(message: Message) -> dict[str, str]:
 
 
 def outbox_put(message: Message) -> dict[str, Any]:
-    return {"Item": {**_key(message), "body": message.model_dump_json()}}
+    return {"Item": {**_key(message), "body": telemetry.traced(message).model_dump_json()}}
 
 
 class DynamoOutbox:

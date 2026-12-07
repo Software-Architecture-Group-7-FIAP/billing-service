@@ -15,10 +15,13 @@ FROM python:3.12-slim
 RUN useradd --uid 10001 --create-home app
 WORKDIR /app
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
+COPY newrelic.ini ./
 ENV PATH="/app/.venv/bin:$PATH" \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    NEW_RELIC_CONFIG_FILE=/app/newrelic.ini
 USER 10001
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=2)"]
-CMD ["uvicorn", "billing_service.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Sem access log: o caminho publico do orcamento tem um token.
+CMD ["python", "-m", "billing_service.server", "uvicorn", "--factory", "billing_service.server:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

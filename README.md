@@ -155,6 +155,15 @@ Aplicação manual (CloudShell): `terraform -chdir=infra/terraform init && terra
 
 **Credencial do Mercado Pago:** o Terraform cria `mp-access-token` com um placeholder. Grave o Access Token de teste pelo console (Parameter Store > Edit). Trocar o placeholder vale na hora; trocar uma credencial já em uso exige reiniciar os pods.
 
+## Observabilidade
+
+New Relic em hml e prod (`newrelic.ini`); no k3d o agente não sobe. `python -m billing_service.server` lê a license key no SSM e inicia o uvicorn com o agente. Sem a chave, o serviço sobe normalmente.
+
+- **Trace pela mensageria**: cada mensagem leva os cabeçalhos W3C no campo `trace`, gravados junto com o outbox. O consumidor abre uma transação no mesmo trace. Uma saga tem vários traces, um por ação humana; `saga_id` e `service_order_id` juntam todos.
+- **Logs JSON** no stdout e no New Relic, com `trace.id` e, durante o consumo de mensagens, `saga_id`.
+- **Privacidade**: URL, texto das exceções e corpo das requisições não são enviados.
+- O script de navegador do New Relic fica desligado: ele enviaria a URL do orçamento, que tem um token.
+
 ## CI/CD
 
 Workflow reutilizável `python-service-ci.yml` (repo `.github`):

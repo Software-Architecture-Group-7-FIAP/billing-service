@@ -1,8 +1,10 @@
 """Health sem tocar DynamoDB nem Mercado Pago: probe frequente nao gera custo nem depende deles."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-router = APIRouter(prefix="/health", tags=["health"])
+from billing_service import telemetry
+
+router = APIRouter(prefix="/health", tags=["health"], dependencies=[Depends(telemetry.ignore)])
 
 
 @router.get("/live")
