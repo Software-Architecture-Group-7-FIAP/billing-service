@@ -62,6 +62,7 @@ class Budget:
     status: BudgetStatus = S.AWAITING_APPROVAL
     checkout_url: str | None = None
     payment_id: str | None = None
+    saga_id: str | None = None
 
     @staticmethod
     def money(value: Decimal | int | float | str) -> Decimal:
@@ -69,7 +70,12 @@ class Budget:
 
     @classmethod
     def create(
-        cls, service_order_id: int, customer_name: str, lines: Sequence[BudgetLine], now: datetime
+        cls,
+        service_order_id: int,
+        customer_name: str,
+        lines: Sequence[BudgetLine],
+        now: datetime,
+        saga_id: str | None = None,
     ) -> "Budget":
         if service_order_id <= 0:
             raise ValidationError("OS inválida")
@@ -84,6 +90,7 @@ class Budget:
             lines=tuple(lines),
             created_at=now,
             updated_at=now,
+            saga_id=saga_id,
         )
 
     @property

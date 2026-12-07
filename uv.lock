@@ -71,7 +71,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "httpx2", specifier = ">=0.1" },
-    { name = "moto", extras = ["dynamodb"], specifier = ">=5.2.7" },
+    { name = "moto", extras = ["dynamodb", "sns", "sqs"], specifier = ">=5.2.7" },
     { name = "poethepoet", specifier = ">=0.31" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-cov", specifier = ">=6.0" },

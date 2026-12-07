@@ -3,6 +3,7 @@ from datetime import datetime
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
+from billing_service.adapters.dynamo.outbox import outbox_put
 from billing_service.adapters.dynamo.table import (
     GSI1,
     DynamoTable,
@@ -12,7 +13,8 @@ from billing_service.adapters.dynamo.table import (
     query_all,
     transact_put,
 )
-from billing_service.application.ports import ApprovalToken
+from billing_service.application.messages import customer_event
+from billing_service.application.ports import ApprovalToken, Notify
 from billing_service.domain.budget import Budget, BudgetLine, BudgetStatus
 from billing_service.domain.exceptions import ConflictError
 
@@ -42,6 +44,7 @@ def _to_item(budget: Budget) -> dict[str, object]:
         "updated_at": budget.updated_at.isoformat(),
         "checkout_url": budget.checkout_url,
         "payment_id": budget.payment_id,
+        "saga_id": budget.saga_id,
     }
 
 
@@ -66,6 +69,7 @@ def _from_item(item: Item) -> Budget:
         status=BudgetStatus(item["status"]),
         checkout_url=item.get("checkout_url"),
         payment_id=item.get("payment_id"),
+        saga_id=item.get("saga_id"),
     )
 
 
@@ -90,8 +94,9 @@ def _pointer_put(budget: Budget, replaces: str | None) -> dict[str, object]:
 
 
 class DynamoBudgetRepository:
-    def __init__(self, table: DynamoTable) -> None:
+    def __init__(self, table: DynamoTable, notify: Notify = lambda: None) -> None:
         self._table = table
+        self._notify = notify
 
     def _item(self, item_key: dict[str, str]) -> Item | None:
         # Leitura consistente: retorno do checkout e webhook decidem pelo status atual.
@@ -141,14 +146,18 @@ class DynamoBudgetRepository:
         return [_from_item(item) for item in items]
 
     def save(self, budget: Budget, expected: BudgetStatus) -> None:
+        event = customer_event(budget)
+        put = {
+            "Item": _to_item(budget),
+            "ConditionExpression": "#s = :expected",
+            "ExpressionAttributeNames": {"#s": "status"},
+            "ExpressionAttributeValues": {":expected": expected.value},
+        }
         try:
-            self._table.put_item(
-                Item=_to_item(budget),
-                ConditionExpression="#s = :expected",
-                ExpressionAttributeNames={"#s": "status"},
-                ExpressionAttributeValues={":expected": expected.value},
-            )
+            transact_put(self._table, [put, *([outbox_put(event)] if event else [])])
         except ClientError as error:
             if is_condition_failure(error):
                 raise ConflictError("Orçamento alterado por outra operação") from error
             raise
+        if event:
+            self._notify()
