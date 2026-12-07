@@ -5,14 +5,65 @@ resources:
   - namespace.yaml
   - ../../base
   - ingress.yaml
+  - dynamodb-local.yaml
 configMapGenerator:
   - name: billing-service-config
     literals:
       - UVICORN_ROOT_PATH=/local/billing-service
+      - BILL_ENVIRONMENT=local
+      - BILL_TABLE_NAME=auto-shop-billing-local
+      - BILL_DYNAMODB_ENDPOINT_URL=http://billing-dynamodb:8000
+      - BILL_PUBLIC_BASE_URL=http://localhost:8080/local/billing-service
+      - BILL_PAYMENT_PROVIDER=simulator
     options:
       labels:
         app.kubernetes.io/name: billing-service
         app.kubernetes.io/part-of: auto-shop
+# Valores descartaveis, so do cluster local (k3d): nao protegem nada real.
+# BILL_JWT_SECRET igual ao do os-service local, para o token do login local valer aqui.
+# Na nuvem tudo vem do SSM (overlays hml/prod).
+secretGenerator:
+  - name: billing-local
+    envs:
+      - local.env
+    options:
+      labels:
+        app.kubernetes.io/name: billing-service
+        app.kubernetes.io/part-of: auto-shop
+patches:
+  - target:
+      kind: Deployment
+      name: billing-service
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/envFrom/-
+        value:
+          secretRef:
+            name: billing-local
+      # So no local: cria a tabela no DynamoDB Local (na nuvem ela vem do Terraform).
+      - op: add
+        path: /spec/template/spec/initContainers
+        value:
+          - name: bootstrap
+            image: billing-service
+            command: ["python", "-m", "billing_service.bootstrap"]
+            envFrom:
+              - configMapRef:
+                  name: billing-service-config
+              - secretRef:
+                  name: billing-local
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 250m
+                memory: 128Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
 images:
   - name: billing-service
     newName: billing-service
