@@ -27,6 +27,8 @@ class Message(BaseModel):
     service_order_id: int | None = None
     occurred_at: datetime
     data: dict[str, Any] = {}
+    # Cabecalhos W3C do trace de quem gerou a mensagem.
+    trace: dict[str, str] = {}
 
     def reply(self, kind: str, now: datetime, **data: Any) -> "Message":
         """Id derivado do comando: repetir o comando repete a resposta, sem duplicar o efeito."""

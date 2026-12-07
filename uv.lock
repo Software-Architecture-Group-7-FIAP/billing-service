@@ -56,6 +56,7 @@ dependencies = [
     { name = "boto3" },
     { name = "fastapi" },
     { name = "httpx" },
+    { name = "newrelic" },
     { name = "opentelemetry-api" },
     { name = "pydantic-settings" },
     { name = "pyjwt" },
@@ -79,6 +80,7 @@ requires-dist = [
     { name = "boto3", specifier = ">=1.44.19" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", specifier = ">=0.29.0" },
+    { name = "newrelic", specifier = ">=14.4.0" },
     { name = "opentelemetry-api", specifier = "<1.46" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "pyjwt", specifier = ">=2.15.1" },
@@ -612,6 +614,18 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/c9/74/d75bf61aab9cb88b84f7d3a8eca8dd92e19a742b77ded300a1177e88d031/msgpack-1.2.4-cp312-cp312-win32.whl", hash = "sha256:2b0b7dff5beddc10f16ecea6b28c6b98014d1135d7015bd83adff5037f35848d", size = 68786, upload-time = "2026-10-26T17:54:15.049Z" },
     { url = "https://files.pythonhosted.org/packages/81/c5/dd0e78eb04f9a0773a810d25ef2cd8f16bb941487567d0c63f814881133c/msgpack-1.2.4-cp312-cp312-win_amd64.whl", hash = "sha256:6e38b123681df22373d545520f54bbeddc4706d9235a1161061f12bd6648497d", size = 77272, upload-time = "2026-10-26T17:54:16.491Z" },
     { url = "https://files.pythonhosted.org/packages/65/e7/b38f63ae82777c0077daa56c4b09af39d29dcb8927ab2ff59268094069c5/msgpack-1.2.4-cp312-cp312-win_arm64.whl", hash = "sha256:6795c588b210b2f13d62c8fcc23bf779b509b839ec5c197a7ab4f5191459e126", size = 71884, upload-time = "2026-10-26T17:54:17.995Z" },
+]
+
+[[package]]
+name = "newrelic"
+version = "14.4.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/97/b6/acb44aad1d93c809e4739e50edd4a5adc8311d106f4c176a72c55d9d81f6/newrelic-14.4.0.tar.gz", hash = "sha256:e3bb361bd938350974d4efb872d6a911dee7180cf076171b9a75397040dbcca3", size = 1784683, upload-time = "2026-12-04T01:15:04.6Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9b/71/fac3083b3b7f9f710690e3272e686b812651f8ab0eacfe7c580e0b1d49c7/newrelic-14.4.0-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:3040fc81d7010ee21e7bf95440de33d009727b214d6d3123d94e44310aaed99b", size = 1074781, upload-time = "2026-12-04T01:14:23.313Z" },
+    { url = "https://files.pythonhosted.org/packages/c5/39/05251ca47b83ce52b3030fa7a54301be4c8a4bc52134e00fa3521faaa743/newrelic-14.4.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:c2da1ebbcc24b1bf5d6658a61e5e27bd1a268088e484c11a3b269871f371b46f", size = 1077424, upload-time = "2026-12-04T01:14:25.487Z" },
+    { url = "https://files.pythonhosted.org/packages/26/bf/28397e4f34d057ac79fa81c998a7879cc29349e005f1b64207213508f08e/newrelic-14.4.0-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:02280640e1b40ef102a105ed4d8ec78e5c255f435c9901b34257cbae39b2a3f1", size = 1073691, upload-time = "2026-12-04T01:14:27.029Z" },
+    { url = "https://files.pythonhosted.org/packages/6e/2e/ddbf98a5821eae07b0ecd39caef3f3b6a6b8604f6b7e640a6c623f5de2a8/newrelic-14.4.0-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:6c115af0be66191ef14759548e158348b7a06d68ce789976d7e262ea1500adbd", size = 1063566, upload-time = "2026-12-04T01:14:28.754Z" },
 ]
 
 [[package]]

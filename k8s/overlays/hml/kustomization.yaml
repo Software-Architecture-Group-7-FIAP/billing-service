@@ -12,6 +12,8 @@ configMapGenerator:
     literals:
       - UVICORN_ROOT_PATH=/hml/billing-service
       - BILL_ENVIRONMENT=hml
+      - NEW_RELIC_APP_NAME=billing-service-hml
+      - NEW_RELIC_LICENSE_KEY_PARAMETER=/auto-shop/platform/new-relic-license-key
       - BILL_TABLE_NAME=auto-shop-billing-hml
       - BILL_JWT_SECRET_PARAMETER=/auto-shop/os-service/hml/jwt-secret
       - BILL_INTERNAL_TOKEN_PARAMETER=/auto-shop/billing-service/hml/internal-token

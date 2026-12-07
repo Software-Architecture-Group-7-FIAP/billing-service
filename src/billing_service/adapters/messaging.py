@@ -5,6 +5,7 @@ from collections.abc import Callable
 from threading import Event
 from typing import Any
 
+from billing_service import telemetry
 from billing_service.adapters.dynamo.outbox import DynamoOutbox
 from billing_service.application.messages import Message
 
@@ -25,7 +26,7 @@ class SnsPublisher:
     def publish(self, message: Message) -> None:
         self._sns.publish(
             TopicArn=self._topic_arn,
-            Message=message.model_dump_json(),
+            Message=telemetry.traced(message).model_dump_json(),
             MessageGroupId=message.group,
             MessageDeduplicationId=message.id,
         )
@@ -52,9 +53,10 @@ class SqsWorker:
         )
         for raw in response.get("Messages", []):
             command = Message.model_validate_json(raw["Body"])
-            reply = self._handle(command)
-            if reply is not None:
-                self._publisher.publish(reply)
+            with telemetry.consuming(command):
+                reply = self._handle(command)
+                if reply is not None:
+                    self._publisher.publish(reply)
             self._sqs.delete_message(QueueUrl=self._queue_url, ReceiptHandle=raw["ReceiptHandle"])
 
 
