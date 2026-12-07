@@ -43,6 +43,10 @@ format = "ruff format ."
 test = "pytest"
 check = ["lint", "format-check", "security", "test", "manifests"]
 
+[tool.poe.tasks.openapi]
+help = "Atualiza docs/openapi.json a partir do codigo"
+cmd = "python scripts/openapi.py"
+
 [tool.poe.tasks.security]
 help = "Analise estatica (Bandit) e vulnerabilidades nas dependencias (pip-audit)"
 sequence = [{ cmd = "bandit -q -r src" }, { cmd = "pip-audit --skip-editable" }]

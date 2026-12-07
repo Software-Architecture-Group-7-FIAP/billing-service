@@ -1,8 +1,40 @@
 # billing-service
 
+[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Software-Architecture-Group-7-FIAP_billing-service&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Software-Architecture-Group-7-FIAP_billing-service) [![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=Software-Architecture-Group-7-FIAP_billing-service&metric=coverage)](https://sonarcloud.io/summary/overall?id=Software-Architecture-Group-7-FIAP_billing-service)
+
 Microsserviço de **Orçamento e Pagamento** do sistema da oficina mecânica (Tech Challenge SOAT, Fase 4).
 
 Responsabilidades: orçamento da OS com aprovação pelo cliente em página pública, pagamento pelo Mercado Pago (Checkout Pro) e compensações (cancelamento e reembolso). Participa da saga orquestrada pelo os-service e avisa cada decisão do cliente.
+
+Visão geral do sistema: [arquitetura da Fase 4](https://github.com/Software-Architecture-Group-7-FIAP/.github/blob/main/docs/arquitetura.md).
+
+## Arquitetura
+
+Hexagonal: o domínio não conhece FastAPI, banco nem filas. Os casos de uso dependem de interfaces (`ports`), e os adaptadores as implementam.
+
+```mermaid
+flowchart LR
+    gw([API Gateway]) --> api
+    subgraph svc[billing-service]
+        api[api<br/>rotas REST e páginas do cliente] --> app[application<br/>orçamentos, pagamentos, comandos]
+        msg[messaging<br/>consumidor SQS] --> app
+        app --> dom[domain<br/>orçamento]
+        app --> ports{{ports}}
+        ports --> ddb[dynamo<br/>orçamentos e outbox] & pay[payments<br/>Mercado Pago ou simulador]
+    end
+    ddb --> tab[(DynamoDB)]
+    pay -- REST --> mp([Mercado Pago])
+    q[[fila auto-shop-billing]] --> msg
+    svc -- eventos --> sns{{SNS auto-shop-events}}
+```
+
+| Pasta (`src/billing_service`) | Conteúdo |
+|---|---|
+| `domain` | Entidades imutáveis, regras e transições de status |
+| `application` | Casos de uso, mensagens da saga e interfaces (`ports.py`) |
+| `adapters` | Implementações: DynamoDB, filas, Mercado Pago, JWT |
+| `api` | Rotas, validação de entrada e tradução dos erros |
+| `runtime.py`, `server.py`, `telemetry.py` | Montagem das dependências, partida do container e New Relic |
 
 ## Stack
 
@@ -37,10 +69,17 @@ uv run uvicorn billing_service.main:app --reload   # API em http://localhost:800
 | `uv run poe test` | pytest com cobertura (falha abaixo de 80%) |
 | `uv run poe manifests` | Valida a renderização dos overlays Kustomize |
 | `uv run poe security` | Bandit e pip-audit |
+| `uv run poe openapi` | Atualiza `docs/openapi.json` |
 | `uv run poe check` | lint + formatação + segurança + testes + manifests |
 | `uv run poe cluster-local` | Cria o cluster k3d `auto-shop` (uma vez por máquina) |
 | `uv run poe deploy-local` | Builda a imagem, importa no k3d e aplica `k8s/overlays/local` |
 | `uv run poe undeploy-local` | Remove os recursos do serviço do cluster local |
+
+## Testes e cobertura
+
+`uv run poe test` roda tudo e falha abaixo de 80% de cobertura. A CI repete o teste em todo PR e envia o resultado ao Sonar: [relatório de cobertura](https://sonarcloud.io/component_measures?id=Software-Architecture-Group-7-FIAP_billing-service&metric=coverage).
+
+Organização: `tests/unit` (domínio e Mercado Pago), `tests/api` (rotas, pagamento e concorrência) e `tests/messaging` (comandos da saga).
 
 ## Imagem Docker
 
@@ -126,6 +165,11 @@ Eventos por decisão do cliente: `BudgetApproved`, `BudgetRejected`, `BudgetPaid
 
 ## Endpoints
 
+Swagger:
+
+- [Sempre disponível](https://petstore.swagger.io/?url=https://raw.githubusercontent.com/Software-Architecture-Group-7-FIAP/billing-service/main/docs/openapi.json), só para leitura. Usa o `docs/openapi.json`, e um teste garante que ele acompanha o código.
+- [hml](https://75upbp6sjc.execute-api.us-east-1.amazonaws.com/hml/billing-service/docs) e [prod](https://75upbp6sjc.execute-api.us-east-1.amazonaws.com/prod/billing-service/docs), com a plataforma ligada.
+
 Admin: `Authorization: Bearer <JWT>` emitido pelo `POST /auth/login` do os-service. Interno: header `X-Internal-Token`. As rotas `/public/*` também são expostas em HTTPS pelo API Gateway do `k8s-infra`.
 
 | Método | Caminho | Auth | Descrição |
@@ -141,6 +185,7 @@ Admin: `Authorization: Bearer <JWT>` emitido pelo `POST /auth/login` do os-servi
 | POST | `/public/budgets/{token}/approve`, `/reject` | link | Aprova (redireciona ao checkout) ou recusa |
 | GET | `/public/payments/return` | - | Retorno do checkout |
 | POST | `/public/webhooks/mercadopago` | - | Notificação do Mercado Pago |
+| GET, POST | `/public/simulator/{id}[/{resultado}]` | - | Simulador de pagamento (só no ambiente local) |
 
 ## Infra (Terraform)
 
@@ -159,8 +204,8 @@ Aplicação manual (CloudShell): `terraform -chdir=infra/terraform init && terra
 
 New Relic em hml e prod (`newrelic.ini`); no k3d o agente não sobe. `python -m billing_service.server` lê a license key no SSM e inicia o uvicorn com o agente. Sem a chave, o serviço sobe normalmente.
 
-- **Trace pela mensageria**: cada mensagem leva os cabeçalhos W3C no campo `trace`, gravados junto com o outbox. O consumidor abre uma transação no mesmo trace. Uma saga tem vários traces, um por ação humana; `saga_id` e `service_order_id` juntam todos.
-- **Logs JSON** no stdout e no New Relic, com `trace.id` e, durante o consumo de mensagens, `saga_id`.
+- **Trace pela mensageria**: cada mensagem leva os cabeçalhos W3C no campo `trace`, gravados junto com o outbox. O consumidor abre uma transação no mesmo trace. Uma saga tem vários traces, um por ação humana; `saga_id` e `service_order_id` juntam todos. Todos os traces são guardados, sem amostragem.
+- **Logs JSON** no stdout e no New Relic, com `trace.id` e, durante o consumo de mensagens, `saga_id` (no New Relic, `context.saga_id`).
 - **Privacidade**: URL, texto das exceções e corpo das requisições não são enviados.
 - O script de navegador do New Relic fica desligado: ele enviaria a URL do orçamento, que tem um token.
 
@@ -170,7 +215,7 @@ Workflow reutilizável `python-service-ci.yml` (repo `.github`):
 
 | Evento | Jobs |
 |---|---|
-| Pull request | lint, testes (gate 80%), render dos manifests, `docker build`, Sonar |
+| Pull request | lint, Bandit e pip-audit, testes (gate 80%), render dos manifests, `docker build`, Sonar |
 | Push em `develop` | os mesmos + push da imagem `ghcr.io/software-architecture-group-7-fiap/billing-service:sha-<commit>` + deploy no environment `hml` |
 | Push em `main` | os mesmos + Sonar da `main` + deploy no environment `prod` |
 
