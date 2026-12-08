@@ -9,11 +9,19 @@ dependencies = [
     "uvicorn[standard]>=0.32",
     # fastapi 0.165 passa `version` posicional para get_logger; 1.46 tornou keyword-only.
     "opentelemetry-api<1.46",
+    "boto3>=1.44.19",
+    "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "httpx>=0.29.0",
+    "newrelic>=14.4.0",
 ]
 
 [dependency-groups]
 dev = [
+    "bandit>=1.9.4",
     "httpx2>=0.1",
+    "moto[dynamodb,sns,sqs]>=5.2.7",
+    "pip-audit>=2.10.1",
     "poethepoet>=0.31",
     "pytest>=8.3",
     "pytest-cov>=6.0",
@@ -24,12 +32,24 @@ dev = [
 requires = ["uv_build>=0.9,<0.14"]
 build-backend = "uv_build"
 
+# Windows nao tem wheel para o Python 3.12: compila sem a extensao C, que e opcional.
+[tool.uv.extra-build-variables]
+newrelic = { NEW_RELIC_EXTENSIONS = "off" }
+
 [tool.poe.tasks]
 lint = "ruff check ."
 format-check = "ruff format --check ."
 format = "ruff format ."
 test = "pytest"
-check = ["lint", "format-check", "test", "manifests"]
+check = ["lint", "format-check", "security", "test", "manifests"]
+
+[tool.poe.tasks.openapi]
+help = "Atualiza docs/openapi.json a partir do codigo"
+cmd = "python scripts/openapi.py"
+
+[tool.poe.tasks.security]
+help = "Analise estatica (Bandit) e vulnerabilidades nas dependencias (pip-audit)"
+sequence = [{ cmd = "bandit -q -r src" }, { cmd = "pip-audit --skip-editable" }]
 
 [tool.poe.tasks.manifests]
 help = "Valida a renderizacao de todos os overlays Kustomize"
@@ -64,6 +84,7 @@ cmd = "kubectl --context k3d-auto-shop -n auto-shop-local delete deployment,serv
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "--cov=billing_service --cov-branch --cov-report=term-missing --cov-report=xml --cov-fail-under=80"
 
 [tool.ruff]

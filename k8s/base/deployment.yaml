@@ -18,6 +18,8 @@ spec:
         app.kubernetes.io/part-of: auto-shop
     spec:
       automountServiceAccountToken: false
+      # preStop (5 s) + fim do long poll do consumidor (ate 25 s) + folga.
+      terminationGracePeriodSeconds: 40
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -46,6 +48,11 @@ spec:
               path: /health/ready
               port: http
             periodSeconds: 5
+          # Continua atendendo enquanto o Traefik tira o pod da lista; sem isso, 502 a cada deploy.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
           livenessProbe:
             httpGet:
               path: /health/live

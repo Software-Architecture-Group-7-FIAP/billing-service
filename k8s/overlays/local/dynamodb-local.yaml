@@ -1,0 +1,53 @@
+# DynamoDB Local em memoria so para o cluster local (k3d). Na nuvem a tabela e do Terraform.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing-dynamodb
+  labels:
+    app.kubernetes.io/name: billing-dynamodb
+    app.kubernetes.io/part-of: auto-shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: billing-dynamodb
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: billing-dynamodb
+        app.kubernetes.io/part-of: auto-shop
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: dynamodb
+          image: amazon/dynamodb-local:3.3.2
+          # -sharedDb: um banco so, independente da credencial/regiao do cliente.
+          args: ["-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
+          ports:
+            - name: dynamodb
+              containerPort: 8000
+          readinessProbe:
+            tcpSocket:
+              port: dynamodb
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 384Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing-dynamodb
+  labels:
+    app.kubernetes.io/name: billing-dynamodb
+    app.kubernetes.io/part-of: auto-shop
+spec:
+  selector:
+    app.kubernetes.io/name: billing-dynamodb
+  ports:
+    - name: dynamodb
+      port: 8000
+      targetPort: dynamodb

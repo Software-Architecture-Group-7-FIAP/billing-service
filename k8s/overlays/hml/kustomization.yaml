@@ -5,10 +5,25 @@ resources:
   - namespace.yaml
   - ../../base
   - ingress.yaml
+# Segredos: so nomes de parametros SSM; a app le com a role da EC2 (IMDS).
+# Tabela criada pelo Terraform (infra/terraform); sem bootstrap na nuvem.
 configMapGenerator:
   - name: billing-service-config
     literals:
       - UVICORN_ROOT_PATH=/hml/billing-service
+      - BILL_ENVIRONMENT=hml
+      - NEW_RELIC_APP_NAME=billing-service-hml
+      - NEW_RELIC_LICENSE_KEY_PARAMETER=/auto-shop/platform/new-relic-license-key
+      - BILL_TABLE_NAME=auto-shop-billing-hml
+      - BILL_JWT_SECRET_PARAMETER=/auto-shop/os-service/hml/jwt-secret
+      - BILL_INTERNAL_TOKEN_PARAMETER=/auto-shop/billing-service/hml/internal-token
+      - BILL_QUEUE_NAME=auto-shop-billing-hml.fifo
+      - BILL_EVENTS_TOPIC_ARN_PARAMETER=/auto-shop/os-service/hml/events-topic-arn
+      - BILL_GATEWAY_URL_PARAMETER=/auto-shop/platform/gateway-url
+      - BILL_PUBLIC_BASE_PATH=/hml/billing-service
+      - BILL_SITE_URL=https://app-hml.oficina-workshop.com.br
+      - BILL_PAYMENT_PROVIDER=mercadopago
+      - BILL_MP_ACCESS_TOKEN_PARAMETER=/auto-shop/billing-service/hml/mp-access-token
     options:
       labels:
         app.kubernetes.io/name: billing-service
