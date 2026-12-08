@@ -488,7 +488,7 @@
           "public"
         ],
         "summary": "Payment Return",
-        "description": "Retorno do checkout. So o id e usado; o estado vem da consulta ao provedor.",
+        "description": "Retorno do checkout. So o id e usado; o estado vem da consulta ao provedor. O id pode ser\nadivinhado, entao a pagina nao mostra dados do orcamento.",
         "operationId": "payment_return_public_payments_return_get",
         "parameters": [
           {
