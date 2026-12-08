@@ -8,7 +8,8 @@ AUDIENCE = "gateway"
 
 
 def verify_admin_token(token: str, secret: str) -> str:
-    """Valida o JWT do admin e devolve o `sub`. O API Gateway tambem valida na borda (5.6)."""
+    """Valida o JWT do admin e devolve o `sub`. O authorizer do API Gateway so aceita RSA, entao
+    esta e a unica validacao."""
     try:
         claims = jwt.decode(
             token,
