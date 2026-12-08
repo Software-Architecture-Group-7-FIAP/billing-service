@@ -24,7 +24,7 @@ data "aws_iam_policy_document" "billing_service" {
     resources = ["${local.ssm_arn}${local.prefix}/*"]
   }
 
-  # Valida o JWT do admin emitido pelo os-service (o API Gateway tambem valida na 5.6).
+  # Valida o JWT do admin emitido pelo os-service (o API Gateway nao valida HS256).
   statement {
     sid     = "OsServiceJwtSecret"
     actions = ["ssm:GetParameter"]

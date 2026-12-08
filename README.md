@@ -130,9 +130,12 @@ Cancelado (compensação): a partir de qualquer estado não pago e ainda aberto
 - **Um orçamento corrente por OS.** Criar de novo devolve o que está aberto (aguardando aprovação, aguardando pagamento ou pago). Se o corrente já terminou, cria outro. O total é recalculado das linhas; o total recebido é ignorado.
 - **Link de aprovação:** token aleatório na URL, guardado só como sha256, com validade de 7 dias. Repetir a criação emite mais um link para o mesmo orçamento.
 - **Confirmação:** o retorno do checkout e o webhook chamam o mesmo caso de uso. Os dois só informam um id; o serviço consulta `GET /v1/payments/{id}` com a própria credencial e confere o orçamento e o valor. Por isso não há validação de `x-signature`. Em hml o webhook também chega para os pagamentos de teste.
+- **Um pagamento recusado encerra o orçamento** e compensa a saga na hora: é o caminho de falha do desafio, e as peças não ficam presas esperando outra tentativa. O cliente pede um novo orçamento. Se ele insistir no mesmo checkout e o segundo cartão passar, o valor é devolvido (item abaixo).
 - **Pagamento fora de hora:** aprovado depois do cancelamento ou da recusa, ou em duplicidade, é reembolsado automaticamente.
 - **Reembolso:** total e idempotente por pagamento. Se o Mercado Pago falhar, a resposta é 502 e o orçamento continua `Pago`. Se o pagamento já foi devolvido pelo painel, só atualiza o orçamento. Em hml o reembolso automático já funcionou (OS 35, 2026-12-08), mas a API também já devolveu 401 para o vendedor de teste ([limitação relatada](https://github.com/mercadopago/sdk-nodejs/issues/419)). Nesse caso, devolva pelo painel da conta de teste e chame o endpoint de novo.
 - **Páginas do cliente:** mesmo visual do [frontend](https://github.com/Software-Architecture-Group-7-FIAP/frontend). `BILL_SITE_URL` (opcional) é o endereço dele, usado no link "Acompanhar o reparo" depois do pagamento. O retorno do checkout não mostra valor, nome nem OS, porque o id do pagamento pode ser adivinhado.
+- **Valor diferente do orçamento:** o pagamento é ignorado, com aviso no log. Não acontece no fluxo normal, porque o valor vem da preferência criada aqui.
+- **`BILL_MP_SANDBOX` fica `false` também em hml:** com credencial de teste, o `init_point` já abre o checkout de teste.
 - **Simulador:** `BILL_PAYMENT_PROVIDER=simulator` troca o checkout por uma página com Aprovar/Recusar. A aplicação não sobe com ele fora do ambiente `local`.
 
 ## Modelo de dados (DynamoDB)
@@ -200,6 +203,16 @@ Admin: `Authorization: Bearer <JWT>` emitido pelo `POST /auth/login` do os-servi
 Aplicação pela pipeline: o merge em `develop` que muda o Terraform roda o `plan`, espera aprovação no environment `infra` e aplica exatamente aquele plano.
 
 **Credencial do Mercado Pago:** o Terraform cria `mp-access-token` com um placeholder. Grave o Access Token de teste pelo console (Parameter Store > Edit). Trocar o placeholder vale na hora; trocar uma credencial já em uso exige reiniciar os pods.
+
+## Decisões e riscos aceitos
+
+- **IAM por nó, não por pod.** No k3s todos os pods usam a role da EC2, então um pod de hml consegue ler os segredos de prod e os dos outros serviços. Nomes e valores são separados por ambiente, mas o acesso não. Aceito porque é um nó único, de estudo, sem dados reais; o isolamento por serviço está no backlog.
+- **`/internal` e `/docs` respondem no IP público.** O API Gateway não expõe `/internal`, mas a porta 80 da EC2 é aberta, porque o gateway chega por ela. O que protege `/internal` é o `X-Internal-Token` (aleatório, um por serviço e ambiente). Esse trecho é HTTP: o certificado fica na borda.
+- **JWT do funcionário em HS256, com segredo compartilhado pelos 3 serviços.** O authorizer do API Gateway só aceita RSA, então cada serviço valida o token. O token do cliente é RS256, emitido pela `lambda-auth`.
+- **Rotas `/internal/budgets`:** para operação e testes. A saga usa os mesmos casos de uso pela fila.
+- **Prod também usa credencial de teste do Mercado Pago**, gravada à mão no SSM (veja Infra): o projeto não recebe dinheiro real. Sem ela, aprovar um orçamento em prod responde 502.
+- **Tabelas sem PITR e sem proteção contra exclusão**, inclusive em prod: ambiente de estudo, sem dados reais.
+- **Primeira criação:** o deploy depende do que o Terraform cria. Num PR que muda os dois, o `apply` espera aprovação e o deploy não espera por ele: aplique antes, ou rode o deploy de novo.
 
 ## Observabilidade
 
