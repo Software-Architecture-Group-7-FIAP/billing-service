@@ -168,7 +168,7 @@ Eventos por decisão do cliente: `BudgetApproved`, `BudgetRejected`, `BudgetPaid
 Swagger:
 
 - [Sempre disponível](https://petstore.swagger.io/?url=https://raw.githubusercontent.com/Software-Architecture-Group-7-FIAP/billing-service/main/docs/openapi.json), só para leitura. Usa o `docs/openapi.json`, e um teste garante que ele acompanha o código.
-- [hml](https://75upbp6sjc.execute-api.us-east-1.amazonaws.com/hml/billing-service/docs) e [prod](https://75upbp6sjc.execute-api.us-east-1.amazonaws.com/prod/billing-service/docs), com a plataforma ligada.
+- [hml](https://api.oficina-workshop.com.br/hml/billing-service/docs) e [prod](https://api.oficina-workshop.com.br/prod/billing-service/docs), com a plataforma ligada.
 
 Admin: `Authorization: Bearer <JWT>` emitido pelo `POST /auth/login` do os-service. Interno: header `X-Internal-Token`. As rotas `/public/*` também são expostas em HTTPS pelo API Gateway do `k8s-infra`.
 
