@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     public_base_url: str | None = None
     gateway_url_parameter: str | None = None
     public_base_path: str = ""
+    # Endereco do front, para o link "Acompanhar o reparo". Vazio: paginas sem o link.
+    site_url: str | None = None
 
     payment_provider: Literal["mercadopago", "simulator"] = "simulator"
     mp_access_token: SecretStr | None = None
