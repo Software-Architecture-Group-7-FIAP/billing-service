@@ -239,4 +239,4 @@ O deploy assume a role AWS `auto-shop-github-deploy` via OIDC (sem secrets), lê
 
 - `develop`: homologação (deploy automático em `auto-shop-hml`)
 - `main`: produção (deploy automático em `auto-shop-prod`)
-- As duas são protegidas; toda mudança entra por Pull Request. Environment `hml` só aceita `develop`; `prod` só aceita `main`.
+- As duas são protegidas; toda mudança entra por Pull Request. A `main` só aceita PR vindo da `develop` (check `from develop`), com 1 aprovação. Environment `hml` só aceita `develop`; `prod` só aceita `main`.
