@@ -197,7 +197,7 @@ Admin: `Authorization: Bearer <JWT>` emitido pelo `POST /auth/login` do os-servi
 - Fila de comandos e DLQ por ambiente (FIFO, retenção de 14 dias, criptografia SSE-SQS).
 - Policy na role do nó: DynamoDB só nas duas tabelas, consumo da própria fila, publicação no tópico, parâmetros próprios, `jwt-secret` e `events-topic-arn` do os-service e `/auto-shop/platform/gateway-url`.
 
-Aplicação manual (CloudShell): `terraform -chdir=infra/terraform init && terraform -chdir=infra/terraform apply`.
+Aplicação pela pipeline: o merge em `develop` que muda o Terraform roda o `plan`, espera aprovação no environment `infra` e aplica exatamente aquele plano.
 
 **Credencial do Mercado Pago:** o Terraform cria `mp-access-token` com um placeholder. Grave o Access Token de teste pelo console (Parameter Store > Edit). Trocar o placeholder vale na hora; trocar uma credencial já em uso exige reiniciar os pods.
 
