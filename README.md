@@ -131,7 +131,7 @@ Cancelado (compensação): a partir de qualquer estado não pago e ainda aberto
 - **Link de aprovação:** token aleatório na URL, guardado só como sha256, com validade de 7 dias. Repetir a criação emite mais um link para o mesmo orçamento.
 - **Confirmação:** o retorno do checkout e o webhook chamam o mesmo caso de uso. Os dois só informam um id; o serviço consulta `GET /v1/payments/{id}` com a própria credencial e confere o orçamento e o valor. Por isso não há validação de `x-signature`. Em hml o webhook também chega para os pagamentos de teste.
 - **Pagamento fora de hora:** aprovado depois do cancelamento ou da recusa, ou em duplicidade, é reembolsado automaticamente.
-- **Reembolso:** total e idempotente por pagamento. Se o Mercado Pago falhar, a resposta é 502 e o orçamento continua `Pago`. Se o pagamento já foi devolvido pelo painel, só atualiza o orçamento. Em hml, a API de reembolso devolve 401 para o vendedor de teste ([limitação relatada](https://github.com/mercadopago/sdk-nodejs/issues/419)): devolva pelo painel da conta de teste e chame o endpoint de novo.
+- **Reembolso:** total e idempotente por pagamento. Se o Mercado Pago falhar, a resposta é 502 e o orçamento continua `Pago`. Se o pagamento já foi devolvido pelo painel, só atualiza o orçamento. Em hml o reembolso automático já funcionou (OS 35, 2026-12-08), mas a API também já devolveu 401 para o vendedor de teste ([limitação relatada](https://github.com/mercadopago/sdk-nodejs/issues/419)). Nesse caso, devolva pelo painel da conta de teste e chame o endpoint de novo.
 - **Páginas do cliente:** mesmo visual do [frontend](https://github.com/Software-Architecture-Group-7-FIAP/frontend). `BILL_SITE_URL` (opcional) é o endereço dele, usado no link "Acompanhar o reparo" depois do pagamento. O retorno do checkout não mostra valor, nome nem OS, porque o id do pagamento pode ser adivinhado.
 - **Simulador:** `BILL_PAYMENT_PROVIDER=simulator` troca o checkout por uma página com Aprovar/Recusar. A aplicação não sobe com ele fora do ambiente `local`.
 
@@ -197,7 +197,7 @@ Admin: `Authorization: Bearer <JWT>` emitido pelo `POST /auth/login` do os-servi
 - Fila de comandos e DLQ por ambiente (FIFO, retenção de 14 dias, criptografia SSE-SQS).
 - Policy na role do nó: DynamoDB só nas duas tabelas, consumo da própria fila, publicação no tópico, parâmetros próprios, `jwt-secret` e `events-topic-arn` do os-service e `/auto-shop/platform/gateway-url`.
 
-Aplicação manual (CloudShell): `terraform -chdir=infra/terraform init && terraform -chdir=infra/terraform apply`.
+Aplicação pela pipeline: o merge em `develop` que muda o Terraform roda o `plan`, espera aprovação no environment `infra` e aplica exatamente aquele plano.
 
 **Credencial do Mercado Pago:** o Terraform cria `mp-access-token` com um placeholder. Grave o Access Token de teste pelo console (Parameter Store > Edit). Trocar o placeholder vale na hora; trocar uma credencial já em uso exige reiniciar os pods.
 
