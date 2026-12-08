@@ -7,13 +7,12 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, ValidationError
 
 from billing_service.api.deps import Budgets, CurrentRuntime, Payments
-from billing_service.api.pages import budget_page, message_page
+from billing_service.api.pages import budget_page, message_page, paid_page
 from billing_service.application.payments import PaymentOutcome
 
 router = APIRouter(prefix="/public", tags=["public"])
 
 _OUTCOME = {
-    PaymentOutcome.PAID: ("Pagamento confirmado", "Obrigado! Recebemos o seu pagamento."),
     PaymentOutcome.REFUSED: (
         "Pagamento recusado",
         "O pagamento não foi aprovado. Fale com a oficina para receber um novo orçamento.",
@@ -31,8 +30,8 @@ _OUTCOME = {
 
 
 @router.get("/budgets/{token}", response_class=HTMLResponse)
-def show_budget(token: str, budgets: Budgets) -> HTMLResponse:
-    return budget_page(budgets.by_token(token), token)
+def show_budget(token: str, budgets: Budgets, runtime: CurrentRuntime) -> HTMLResponse:
+    return budget_page(budgets.by_token(token), token, runtime.settings.site_url)
 
 
 @router.post("/budgets/{token}/approve", status_code=303, response_class=RedirectResponse)
@@ -48,9 +47,15 @@ def reject(token: str, budgets: Budgets, runtime: CurrentRuntime) -> RedirectRes
 
 
 @router.get("/payments/return", response_class=HTMLResponse)
-def payment_return(payments: Payments, payment_id: str = "") -> HTMLResponse:
-    """Retorno do checkout. So o id e usado; o estado vem da consulta ao provedor."""
-    return message_page(*_OUTCOME[payments.confirm(payment_id)])
+def payment_return(
+    payments: Payments, runtime: CurrentRuntime, payment_id: str = ""
+) -> HTMLResponse:
+    """Retorno do checkout. So o id e usado; o estado vem da consulta ao provedor. O id pode ser
+    adivinhado, entao a pagina nao mostra dados do orcamento."""
+    outcome = payments.confirm(payment_id)
+    if outcome == PaymentOutcome.PAID:
+        return paid_page("Pagamento confirmado.", runtime.settings.site_url)
+    return message_page(*_OUTCOME[outcome])
 
 
 class _NotificationData(BaseModel, coerce_numbers_to_str=True):
