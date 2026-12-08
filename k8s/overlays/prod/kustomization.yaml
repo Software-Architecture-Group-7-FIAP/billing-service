@@ -21,6 +21,7 @@ configMapGenerator:
       - BILL_EVENTS_TOPIC_ARN_PARAMETER=/auto-shop/os-service/prod/events-topic-arn
       - BILL_GATEWAY_URL_PARAMETER=/auto-shop/platform/gateway-url
       - BILL_PUBLIC_BASE_PATH=/prod/billing-service
+      - BILL_SITE_URL=https://app.oficina-workshop.com.br
       - BILL_PAYMENT_PROVIDER=mercadopago
       - BILL_MP_ACCESS_TOKEN_PARAMETER=/auto-shop/billing-service/prod/mp-access-token
     options:

@@ -96,7 +96,7 @@ def test_page_escapes_content_and_expires(client: TestClient, clock: FakeClock) 
     page = client.get(path)
 
     assert "<script>" not in page.text
-    assert "R$ 295,60" in page.text
+    assert "R$\u00a0295,60" in page.text
     assert page.headers["referrer-policy"] == "no-referrer"
     assert page.headers["cache-control"] == "no-store"
 
