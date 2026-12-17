@@ -55,12 +55,32 @@ def test_return_without_known_payment(client: TestClient, payment_id: str) -> No
     assert status_of(client) == "Aguardando pagamento"
 
 
-def test_mismatched_payment_is_ignored(client: TestClient, gateway: FakeGateway) -> None:
+def test_payment_for_another_budget_is_ignored(client: TestClient, gateway: FakeGateway) -> None:
     budget = approved_budget(client)
-    gateway.settle("10", budget, amount=Decimal("1.00"))
     gateway.settle("11", budget, external_reference="other")
 
-    assert (_webhook(client, "10"), _webhook(client, "11")) == (200, 200)
+    assert _webhook(client, "11") == 200
+    assert status_of(client) == "Aguardando pagamento"
+    assert gateway.refunds == []
+
+
+@pytest.mark.parametrize("changes", [{"amount": Decimal("1.00")}, {"currency": "USD"}])
+def test_approved_payment_with_wrong_amount_or_currency_is_refunded(
+    client: TestClient, gateway: FakeGateway, changes: dict[str, object]
+) -> None:
+    gateway.settle("10", approved_budget(client), **changes)
+
+    assert "devolvido" in _return(client, "10")
+    assert status_of(client) == "Aguardando pagamento"
+    assert gateway.refunds == ["10"]
+
+
+def test_pending_payment_with_wrong_amount_is_ignored(
+    client: TestClient, gateway: FakeGateway
+) -> None:
+    gateway.settle("10", approved_budget(client), PaymentStatus.PENDING, amount=Decimal("1.00"))
+
+    assert "não concluído" in _return(client, "10")
     assert status_of(client) == "Aguardando pagamento"
     assert gateway.refunds == []
 

@@ -15,11 +15,11 @@ logger = logging.getLogger(__name__)
 API_URL = "https://api.mercadopago.com"
 TIMEOUT_SECONDS = 10
 
-# Os demais (pending, in_process, authorized...) ainda podem mudar.
+# Os demais (pending, in_process, authorized...) ainda podem mudar. `cancelled` tambem e expiracao
+# de Pix ou boleto: fica pendente, e o cliente paga de novo pelo mesmo link.
 _STATUS = {
     "approved": PaymentStatus.APPROVED,
     "rejected": PaymentStatus.REFUSED,
-    "cancelled": PaymentStatus.REFUSED,
     "refunded": PaymentStatus.REFUNDED,
 }
 
@@ -98,6 +98,7 @@ class MercadoPagoGateway:
                 status=_STATUS.get(body["status"], PaymentStatus.PENDING),
                 external_reference=str(body.get("external_reference") or ""),
                 amount=Budget.money(body["transaction_amount"]),
+                currency=str(body["currency_id"]),
             )
         except (ValueError, KeyError) as error:
             raise PaymentGatewayError("Resposta inesperada do Mercado Pago") from error
