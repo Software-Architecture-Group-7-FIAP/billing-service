@@ -28,6 +28,7 @@ class Payment:
     status: PaymentStatus
     external_reference: str
     amount: Decimal
+    currency: str = "BRL"
 
 
 @dataclass(frozen=True)

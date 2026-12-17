@@ -16,6 +16,8 @@ from billing_service.domain.exceptions import ConflictError, NotFoundError
 
 logger = logging.getLogger(__name__)
 
+CURRENCY = "BRL"  # a preferencia do checkout pede BRL
+
 
 class PaymentOutcome(StrEnum):
     PAID = "paid"
@@ -42,9 +44,11 @@ class PaymentService:
 
     def _apply(self, payment: Payment) -> PaymentOutcome:
         budget = self._budgets.get(payment.external_reference)
-        if budget is None or payment.amount != budget.total:
+        if budget is None:
             logger.warning("Pagamento %s nao corresponde a um orcamento", payment.id)
             return PaymentOutcome.IGNORED
+        if payment.amount != budget.total or payment.currency != CURRENCY:
+            return self._mismatched(payment)
         if payment.status == PaymentStatus.APPROVED:
             return self._approved(budget, payment)
         if payment.status == PaymentStatus.REFUSED:
@@ -55,6 +59,14 @@ class PaymentService:
         if payment.status == PaymentStatus.REFUNDED:
             return PaymentOutcome.REFUNDED
         return PaymentOutcome.PENDING
+
+    def _mismatched(self, payment: Payment) -> PaymentOutcome:
+        """Valor ou moeda diferente do orcamento: nao paga a OS. Se o dinheiro ja saiu, devolve."""
+        logger.warning("Pagamento %s com valor ou moeda diferente do orcamento", payment.id)
+        if payment.status != PaymentStatus.APPROVED:
+            return PaymentOutcome.IGNORED
+        self._gateway.refund(payment.id)
+        return PaymentOutcome.REFUNDED
 
     def _approved(self, budget: Budget, payment: Payment) -> PaymentOutcome:
         if budget.status == BudgetStatus.AWAITING_PAYMENT:

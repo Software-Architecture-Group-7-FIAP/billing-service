@@ -50,7 +50,7 @@ def test_create_checkout(sandbox: bool, expected: str) -> None:
     [
         ("approved", PaymentStatus.APPROVED),
         ("rejected", PaymentStatus.REFUSED),
-        ("cancelled", PaymentStatus.REFUSED),
+        ("cancelled", PaymentStatus.PENDING),  # Pix ou boleto expirado: o link continua valendo
         ("in_process", PaymentStatus.PENDING),
         ("refunded", PaymentStatus.REFUNDED),
     ],
@@ -59,10 +59,17 @@ def test_get_payment_maps_status(raw: str, status: PaymentStatus) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/v1/payments/10"
         return httpx.Response(
-            200, json={"status": raw, "external_reference": "b1", "transaction_amount": 24.5}
+            200,
+            json={
+                "status": raw,
+                "external_reference": "b1",
+                "transaction_amount": 24.5,
+                "currency_id": "USD",
+            },
         )
 
-    assert _gateway(handler).get_payment("10") == Payment("10", status, "b1", Decimal("24.50"))
+    expected = Payment("10", status, "b1", Decimal("24.50"), "USD")
+    assert _gateway(handler).get_payment("10") == expected
 
 
 def test_unknown_or_malformed_payment_id() -> None:
