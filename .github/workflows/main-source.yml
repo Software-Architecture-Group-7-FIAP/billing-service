@@ -1,0 +1,22 @@
+name: main source
+
+# Check obrigatorio da main. A regra fica num step, e nao num `if` do job:
+# para o GitHub, job pulado conta como aprovado.
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  from-develop:
+    name: from develop
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Only this repository's develop can be merged into main
+        env:
+          SOURCE: ${{ github.event.pull_request.head.label }}
+        run: |
+          echo "Source: $SOURCE"
+          test "$SOURCE" = "$GITHUB_REPOSITORY_OWNER:develop"

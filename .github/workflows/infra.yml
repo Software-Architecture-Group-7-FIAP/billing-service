@@ -1,0 +1,16 @@
+name: infra
+
+# Merge em develop que muda o Terraform: plan, aprovacao no environment infra e apply.
+# Um state so para hml e prod, por isso uma branch so aplica.
+on:
+  push:
+    branches: [develop]
+    paths: ["infra/terraform/**", ".github/workflows/infra.yml"]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  terraform:
+    uses: Software-Architecture-Group-7-FIAP/.github/.github/workflows/terraform-apply.yml@main

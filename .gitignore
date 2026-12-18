@@ -5,3 +5,10 @@ __pycache__/
 .coverage
 coverage.xml
 .k8s-render.yaml
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
